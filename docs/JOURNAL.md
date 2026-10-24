@@ -1,0 +1,9 @@
+# Journal
+
+## 2026-10-24 — init
+- Data downloaded to `/kaggle/input/competitions/data-centric-land-cover-classification-challenge-26` (18,900 train / 4,050 val / 4,050 test, all RGB 64×64).
+- Vendored the official baseline `mveo/challenge_2026_public@b2c5d00` into `third_party/` (hyperparameters are fixed by the rules).
+- Built the interactive dataset overview (`scripts/build_dataset_overview.py`), which uses frozen ViT-B/16 IMAGENET1K_V1 CLS embeddings (the same backbone and preprocessing as the evaluation).
+- First observations: train per class 1400–2100 (not perfectly balanced); no exact duplicates; near-duplicate pairs (cos ≥ 0.97) are almost all in class_09 (homogeneous water-like texture); kNN label agreement is lowest for class_03 (0.65) and class_08 (0.65); no train→test shift on hand-crafted features (KS ≤ 0.02).
+- Format quirks: sample_submission header is `filename,class` while the docs and baseline use `filename,label`.
+- Added `scripts/setup_data.sh` + `CLAUDE.md`/`AGENTS.md` so teammates' agents reproduce the same data layout; data path overridable via `LANDCOVER_DATA`.

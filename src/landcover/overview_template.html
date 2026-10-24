@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Land-cover Dataset Overview</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface: #fcfcfb; --surface-2: #efeeea; --border: #dddcd6;
+  --text: #0b0b0b; --text-2: #52514e; --muted: #85847e; --accent: #2a78d6; --warn: #b26b00; --bad: #d03b3b;
+  --grid: #e7e6e1;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121211; --surface: #1a1a19; --surface-2: #242422; --border: #34342f;
+    --text: #f0efec; --text-2: #c3c2b7; --muted: #8b8a82; --accent: #3987e5; --warn: #fab219; --bad: #e66767;
+    --grid: #2b2b28;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211; --surface: #1a1a19; --surface-2: #242422; --border: #34342f;
+  --text: #f0efec; --text-2: #c3c2b7; --muted: #8b8a82; --accent: #3987e5; --warn: #fab219; --bad: #e66767;
+  --grid: #2b2b28;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 16px; }
+h1 { font-size: 17px; margin: 0 12px 0 0; display: inline-block; }
+h2 { font-size: 15px; margin: 18px 0 6px; }
+h3 { font-size: 13px; margin: 10px 0 4px; color: var(--text-2); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.muted { color: var(--muted); font-size: 12px; }
+nav.tabs { display: flex; gap: 2px; margin-top: 8px; flex-wrap: wrap; }
+nav.tabs button { border: 0; background: transparent; color: var(--text-2); padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; }
+nav.tabs button.on { background: var(--surface-2); color: var(--text); font-weight: 600; }
+main { padding: 12px 16px 220px; max-width: 1600px; margin: 0 auto; }
+section.tab { display: none; } section.tab.on { display: block; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 12px; }
+.chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px 2px 6px; cursor: pointer; user-select: none; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; background: var(--surface); }
+.chip .sw { width: 10px; height: 10px; border-radius: 50%; }
+.chip.off { opacity: .35; }
+select, input, button.btn { font: inherit; font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+button.btn { cursor: pointer; } button.btn:hover { border-color: var(--accent); }
+label.ctl { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--text-2); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.kpi .v { font-size: 22px; font-weight: 650; } .kpi .l { color: var(--text-2); font-size: 12px; }
+.plot { width: 100%; min-height: 360px; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--thumb, 96px), 1fr)); gap: 6px; }
+.thumb { position: relative; cursor: pointer; border-radius: 6px; overflow: hidden; border: 2px solid transparent; background: var(--surface-2); }
+.thumb:hover { border-color: var(--accent); }
+.thumb img { width: 100%; display: block; image-rendering: pixelated; aspect-ratio: 1; }
+.thumb .tag { position: absolute; left: 0; bottom: 0; right: 0; font-size: 10px; padding: 1px 4px; background: rgba(0,0,0,.6); color: #fff; display: flex; justify-content: space-between; }
+.thumb .bar { position: absolute; left: 0; top: 0; width: 4px; bottom: 0; }
+table.t { border-collapse: collapse; width: 100%; font-size: 12px; }
+table.t th, table.t td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: right; }
+table.t th:first-child, table.t td:first-child { text-align: left; }
+table.t tr.click { cursor: pointer; } table.t tr.click:hover { background: var(--surface-2); }
+.note { border-left: 3px solid var(--warn); padding: 6px 10px; background: var(--surface-2); border-radius: 4px; margin: 6px 0; font-size: 13px; }
+#drawer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--border); max-height: 46vh; display: flex; flex-direction: column; box-shadow: 0 -4px 16px rgba(0,0,0,.15); }
+#drawer .hd { padding: 6px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+#drawer .bd { overflow: auto; padding: 8px 16px; }
+#drawer.min .bd { display: none; }
+#modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 50; display: none; align-items: flex-start; justify-content: center; overflow: auto; padding: 24px 12px; }
+#modal.on { display: flex; }
+#modal .box { background: var(--surface); border-radius: 12px; border: 1px solid var(--border); max-width: 1100px; width: 100%; padding: 16px; }
+#modal .big { width: 320px; max-width: 100%; image-rendering: pixelated; border-radius: 8px; display: block; }
+.meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 14px; font-size: 12px; }
+.meta div { display: flex; justify-content: space-between; border-bottom: 1px dotted var(--border); }
+.meta b { font-weight: 500; color: var(--text-2); }
+.atlas img { image-rendering: pixelated; width: 100%; border-radius: 6px; display: block; }
+.atlas .cell { text-align: center; font-size: 11px; color: var(--text-2); }
+.legend-inline span { margin-right: 10px; }
+.pill { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--surface-2); font-size: 11px; }
+@media (max-width: 640px) { main { padding: 8px 16px 220px; } #modal .big { width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Kakapo · Land-cover dataset overview</h1>
+    <span class="muted" id="subtitle"></span>
+    <span style="flex:1"></span>
+    <button class="btn" id="themeBtn" title="Toggle light/dark">◐ Theme</button>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <span class="muted">Splits</span><span id="splitChips" class="row"></span>
+    <span class="muted" style="margin-left:10px">Classes</span><span id="classChips" class="row"></span>
+    <button class="btn" id="allClasses">all</button>
+  </div>
+  <div class="muted" style="margin-top:2px">Click a chip to toggle it; <b>double-click</b> to isolate. Every view below follows these filters. Lasso / box-select or click marks to send images to the selection drawer.</div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+
+<main>
+<!-- OVERVIEW -->
+<section class="tab" data-tab="Overview">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card"><h2>Images per class and split</h2><div class="muted">Click a bar segment to load those images into the selection.</div><div id="countPlot" class="plot"></div></div>
+    <div class="card">
+      <h2>Score explorer — what does compression buy?</h2>
+      <div class="muted">Final = 0.5·Accuracy + 0.5·Efficiency, Efficiency = 1 − ln(n)/ln(18900). Each halving of n adds 0.5·ln2/ln18900 ≈ <b>0.035</b> to the final score — the same as +7 accuracy points.</div>
+      <div class="row" style="margin:8px 0">
+        <label class="ctl">n<sub>train</sub> <input type="range" id="nSlider" min="0" max="4.2765" step="0.001" value="2"></label>
+        <b id="nVal"></b>
+        <label class="ctl">accuracy <input type="number" id="accIn" min="0" max="1" step="0.01" value="0.80" style="width:70px"></label>
+        <span id="scoreOut"></span>
+      </div>
+      <div id="scorePlot" class="plot"></div>
+    </div>
+  </div>
+  <div class="card"><h2>Data notes</h2><div id="notes"></div></div>
+</section>
+
+<!-- DISTRIBUTIONS -->
+<section class="tab" data-tab="Distributions">
+  <div class="card">
+    <div class="row">
+      <label class="ctl">Feature <select id="distFeat"></select></label>
+      <label class="ctl">View <select id="distMode">
+        <option value="hist">Histogram by class</option>
+        <option value="box">Box + points by class</option>
+        <option value="violin">Violin by class</option>
+        <option value="split">Split shift (train vs val vs test, density)</option>
+        <option value="ecdf">ECDF by class</option>
+      </select></label>
+      <label class="ctl">Bins <input type="number" id="distBins" value="60" min="5" max="300" style="width:64px"></label>
+      <label class="ctl"><input type="checkbox" id="distNorm" checked> density per group</label>
+    </div>
+    <div class="muted" id="featDesc" style="margin-top:6px"></div>
+    <div id="distPlot" class="plot" style="min-height:460px"></div>
+    <div class="muted">Click a bar / box / point, or box-select a range of x, to pull those images into the selection drawer.</div>
+  </div>
+  <div class="card">
+    <h2>All features at a glance</h2>
+    <div class="muted">Per-class mean (filtered rows). Last columns: <b>η²</b> — share of the feature's variance explained by class (0 = class-blind, 1 = perfectly separating; one-way ANOVA effect size) — and <b>KS train→test</b>, the two-sample Kolmogorov–Smirnov statistic (max gap between the two ECDFs; 0 = same distribution). Click a row to open it above.</div>
+    <div style="overflow:auto"><table class="t" id="featTable"></table></div>
+  </div>
+</section>
+
+<!-- RELATIONSHIPS -->
+<section class="tab" data-tab="Relationships">
+  <div class="card">
+    <div class="row">
+      <label class="ctl">X <select id="scX"></select></label>
+      <label class="ctl">Y <select id="scY"></select></label>
+      <label class="ctl">Color <select id="scC"></select></label>
+      <label class="ctl">Max points <select id="scN"><option>3000</option><option selected>8000</option><option>27000</option></select></label>
+      <button class="btn" id="swapXY">swap X/Y</button>
+    </div>
+    <div id="scatterPlot" class="plot" style="min-height:540px"></div>
+    <div class="muted">Hover to preview, click a point to open it, lasso to select. Double-click a legend entry to isolate a class.</div>
+    <div class="row" style="margin-top:6px" id="hoverPrev"></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>Feature correlation (Pearson r)</h2><div class="muted">Over filtered rows. Click a cell to plot that pair above.</div><div id="corrPlot" class="plot" style="min-height:560px"></div></div>
+    <div class="card"><h2>Class fingerprint (z-scored class means)</h2><div class="muted">How far each class's mean sits from the overall mean, in standard deviations. Click a cell → distribution of that feature.</div><div id="fingerPlot" class="plot" style="min-height:560px"></div></div>
+  </div>
+  <div class="card">
+    <h2>Scatter matrix</h2>
+    <div class="row"><span class="muted">Features:</span><span id="splomPick" class="row"></span></div>
+    <div id="splomPlot" class="plot" style="min-height:720px"></div>
+  </div>
+</section>
+
+<!-- EMBEDDING -->
+<section class="tab" data-tab="Embedding">
+  <div class="card">
+    <div class="row">
+      <label class="ctl">Projection <select id="embProj"><option value="tsne">t-SNE</option><option value="pca">PCA (PC1/PC2)</option></select></label>
+      <label class="ctl">Color <select id="embC"></select></label>
+      <label class="ctl">Point size <input type="range" id="embSize" min="2" max="9" value="4"></label>
+      <label class="ctl"><input type="checkbox" id="embThumbs"> show thumbnails on hover</label>
+    </div>
+    <div class="muted" style="margin-top:4px">Each point is one image, placed by its <b>frozen ImageNet ViT-B/16 CLS embedding</b> — the same backbone and preprocessing (resize 256 → crop 224) the official evaluation fine-tunes. Close points look alike <i>to that model</i>. t-SNE preserves local neighbourhoods but not global distances or cluster sizes; PCA preserves global variance but crushes local structure.</div>
+    <div class="row" style="align-items:flex-start; gap:12px">
+      <div id="embPlot" class="plot" style="min-height:640px; flex: 1 1 600px"></div>
+      <div id="embSide" style="width:220px; flex: 0 0 220px"></div>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h2>Class-centroid cosine similarity</h2><div class="muted">Train-set class means in embedding space. High off-diagonal = classes the backbone confuses before fine-tuning.</div><div id="centPlot" class="plot" style="min-height:420px"></div></div>
+    <div class="card"><h2>Label vs nearest centroid</h2><div class="muted">Labeled rows: true class (rows) vs closest train centroid (cols), row-normalised. A separability diagnostic, not a model. Click a cell to inspect those images.</div><div id="ncPlot" class="plot" style="min-height:420px"></div></div>
+    <div class="card"><h2>kNN label agreement by class</h2><div class="muted">For each labeled image, fraction of its 10 nearest labeled neighbours with the same label. Low = the class overlaps others or has noisy labels. Click a bar to see that class's least-agreeing images.</div><div id="knnPlot" class="plot" style="min-height:420px"></div></div>
+  </div>
+</section>
+
+<!-- CLASS ATLAS -->
+<section class="tab" data-tab="Class atlas">
+  <div class="card">
+    <div class="row">
+      <label class="ctl">Split <select id="atlasSplit"><option value="train">train</option><option value="validation">validation</option></select></label>
+      <label class="ctl">Samples <select id="atlasSort">
+        <option value="random">random</option>
+        <option value="typ_hi">most typical (closest to centroid)</option>
+        <option value="typ_lo">least typical</option>
+        <option value="knn_lo">lowest kNN agreement</option>
+      </select></label>
+      <label class="ctl">per class <input type="number" id="atlasK" value="12" min="4" max="60" style="width:60px"></label>
+      <button class="btn" id="atlasShuffle">reshuffle</button>
+    </div>
+    <div class="muted" style="margin-top:4px">Left: mean image and per-pixel std (normalised) of the class. Right: samples — click to open.</div>
+    <div id="atlas" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <h2>Pooled pixel-intensity histograms</h2>
+    <div class="row"><label class="ctl">Channel <select id="histCh"><option value="0">R</option><option value="1">G</option><option value="2">B</option></select></label>
+    <label class="ctl">Split <select id="histSplit"><option>train</option><option>validation</option><option>test</option></select></label></div>
+    <div id="pixHist" class="plot"></div>
+  </div>
+</section>
+
+<!-- BROWSER -->
+<section class="tab" data-tab="Browser">
+  <div class="card">
+    <div class="row">
+      <label class="ctl">Sort by <select id="brSort"></select></label>
+      <select id="brDir"><option value="desc">desc</option><option value="asc">asc</option><option value="rand">random</option></select>
+      <label class="ctl">Range filter <select id="brRF"></select></label>
+      <input type="number" id="brLo" placeholder="min" style="width:80px"> – <input type="number" id="brHi" placeholder="max" style="width:80px">
+      <label class="ctl">Size <input type="range" id="brSize" min="48" max="220" value="104"></label>
+      <label class="ctl">Per page <select id="brPP"><option>60</option><option selected>120</option><option>300</option></select></label>
+      <label class="ctl"><input type="checkbox" id="brTags" checked> labels</label>
+    </div>
+    <div class="row" style="margin:8px 0"><button class="btn" id="brPrev">‹ prev</button><span id="brInfo" class="muted"></span><button class="btn" id="brNext">next ›</button></div>
+    <div id="brGrid" class="thumbs"></div>
+  </div>
+</section>
+
+<!-- DUPLICATES -->
+<section class="tab" data-tab="Duplicates">
+  <div class="card">
+    <h2>Exact pixel duplicates</h2>
+    <div class="muted">Images whose decoded RGB pixels are byte-identical (SHA-1). Across splits this is leakage; within train with different labels it is label noise.</div>
+    <div id="exactDup"></div>
+  </div>
+  <div class="card">
+    <h2>Near duplicates</h2>
+    <div class="muted" id="nearDesc"></div>
+    <div class="row" style="margin:6px 0"><label class="ctl">Pair type <select id="ndType"></select></label><label class="ctl"><input type="checkbox" id="ndConflict"> only label conflicts</label></div>
+    <div id="nearSummary"></div>
+    <div id="nearList"></div>
+  </div>
+</section>
+</main>
+
+<div id="drawer" class="min">
+  <div class="hd">
+    <b>Selection</b><span id="selInfo" class="muted">empty</span>
+    <label class="ctl">sort <select id="selSort"></select></label>
+    <button class="btn" id="selToggle">expand</button>
+    <button class="btn" id="selBrowse">open in Browser</button>
+    <button class="btn" id="selCsv">copy filenames</button>
+    <button class="btn" id="selClear">clear</button>
+  </div>
+  <div class="bd"><div id="selGrid" class="thumbs" style="--thumb:84px"></div></div>
+</div>
+
+<div id="modal"><div class="box" id="modalBox"></div></div>
+
+<script>/*__PLOTLY__*/</script>
+<script>
+"use strict";
+const D = /*__DATA__*/null;
+const N = D.n, C = D.columns;
+const HAS_WEBGL = (() => { try { return !!document.createElement("canvas").getContext("webgl"); } catch (e) { return false; } })();
+const GL = HAS_WEBGL ? "scattergl" : "scatter";  // SVG fallback is slower; scatter caps keep it usable
+const CLASS_COLORS = ["#2a78d6","#eb6834","#1baf7a","#eda100","#e87ba4","#008300","#6250d6","#e34948","#8c6d4f","#5f7a8a"];
+const SPLIT_COLORS = {train:"#2a78d6", validation:"#eb6834", test:"#1baf7a"};
+const SPLITS = ["train","validation","test"];
+const classColor = l => l === "?" ? "#999" : CLASS_COLORS[D.classes.indexOf(l)];
+
+const FEATS = {
+  brightness: ["Brightness", "Mean luma (0.299R+0.587G+0.114B), 0–1. Overall exposure; blind to texture."],
+  contrast: ["Contrast", "Std of luma within the image. High = strong light/dark variation (fields with roads, urban); low = flat (water, uniform crop)."],
+  saturation: ["Saturation", "Mean HSV saturation. How colourful vs grey each pixel is, averaged."],
+  colorfulness: ["Colorfulness", "Hasler–Süsstrunk metric on opponent channels (R−G, Y−B). Perceived colour richness of the whole image."],
+  hue_deg: ["Dominant hue (°)", "Chroma-weighted circular mean hue. 0=red, 60=yellow, 120=green, 240=blue. Circular — 359 and 1 are neighbours, so the linear stats (η², KS, correlation) are only approximate for it."],
+  entropy_bits: ["Luma entropy (bits)", "Shannon entropy of a 64-bin luma histogram. How spread the grey levels are; blind to spatial layout."],
+  edge_density: ["Edge density", "Fraction of pixels with luma-gradient magnitude > 0.08. Proxy for structure (roads, buildings, field edges)."],
+  gradient_mean: ["Mean gradient", "Mean luma-gradient magnitude. Smooth vs textured."],
+  laplacian_var: ["Laplacian variance", "Variance of the 4-neighbour Laplacian. Classic sharpness/blur measure; sensitive to fine texture and noise."],
+  exg: ["Excess green", "Mean of 2G−R−B. Crude vegetation index from RGB (no NIR band here)."],
+  dark_frac: ["Dark fraction", "Share of pixels with luma < 0.1 (shadows, water, clipped)."],
+  bright_frac: ["Bright fraction", "Share of pixels with luma > 0.9 (clouds, glare, saturated)."],
+  mean_r: ["Mean R", "Mean red channel, 0–1."], mean_g: ["Mean G", "Mean green channel, 0–1."], mean_b: ["Mean B", "Mean blue channel, 0–1."],
+  std_r: ["Std R", "Within-image std of red."], std_g: ["Std G", "Within-image std of green."], std_b: ["Std B", "Within-image std of blue."],
+  file_kb: ["PNG size (KB)", "Compressed file size. PNG compresses smooth images well, so this is a cheap complexity proxy."],
+  knn_agreement: ["kNN label agreement", "Fraction of 10 nearest labeled neighbours (ViT embedding, cosine) sharing this image's label. Low = ambiguous or possibly mislabeled. Test rows: none."],
+  typicality: ["Typicality", "Cosine similarity of the image's ViT embedding to its own class's train centroid. High = prototypical. Test rows: none."],
+  nn1_cosine: ["Nearest-neighbour cosine", "Cosine similarity to the single most similar other image (any split). ≈1 = near duplicate exists."],
+  tsne_x: ["t-SNE x", "Embedding projection coordinate."], tsne_y: ["t-SNE y", "Embedding projection coordinate."],
+  pca_x: ["PC1", "First principal component of the ViT embedding."], pca_y: ["PC2", "Second principal component of the ViT embedding."],
+};
+const FEAT_KEYS = Object.keys(FEATS).filter(k => k in C);
+const PLAIN_FEATS = FEAT_KEYS.filter(k => !/^(tsne|pca)_/.test(k));
+const fname = k => FEATS[k] ? FEATS[k][0] : k;
+
+/* ---------- state ---------- */
+const S = { splits: new Set(SPLITS), classes: new Set([...D.classes, "?"]), sel: [], tab: "Overview" };
+const visible = i => S.splits.has(D.split[i]) && S.classes.has(D.label[i]);
+const visIdx = () => { const o = []; for (let i = 0; i < N; i++) if (visible(i)) o.push(i); return o; };
+const imgSrc = i => `img/${D.split[i]}/${D.filename[i]}`;
+const fmt = (v, d = 3) => v == null || Number.isNaN(v) ? "—" : (Math.abs(v) >= 1000 ? v.toFixed(0) : (+v).toPrecision(d));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function baseLayout(extra = {}) {
+  return Object.assign({
+    paper_bgcolor: css("--surface"), plot_bgcolor: css("--surface"),
+    font: { color: css("--text-2"), size: 12, family: "system-ui, sans-serif" },
+    margin: { l: 56, r: 16, t: 24, b: 48 },
+    xaxis: { gridcolor: css("--grid"), zerolinecolor: css("--border") },
+    yaxis: { gridcolor: css("--grid"), zerolinecolor: css("--border") },
+    legend: { orientation: "h", y: -0.15 },
+    hoverlabel: { bgcolor: css("--surface-2"), font: { color: css("--text") } },
+  }, extra);
+}
+const CFG = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["toImage"] };
+const shownClasses = () => [...D.classes, "?"].filter(c => S.classes.has(c));
+
+/* ---------- header chips & tabs ---------- */
+function chip(label, color, isOn, onClick, onDbl) {
+  const el = document.createElement("span");
+  el.className = "chip" + (isOn ? "" : " off");
+  el.innerHTML = `<span class="sw" style="background:${color}"></span>${label}`;
+  let t = null;
+  el.onclick = () => { clearTimeout(t); t = setTimeout(onClick, 220); };
+  el.ondblclick = () => { clearTimeout(t); onDbl(); };
+  return el;
+}
+function renderChips() {
+  const sc = document.getElementById("splitChips"); sc.innerHTML = "";
+  for (const s of SPLITS) sc.append(chip(s, SPLIT_COLORS[s], S.splits.has(s),
+    () => { S.splits.has(s) ? S.splits.delete(s) : S.splits.add(s); changed(); },
+    () => { S.splits = new Set([s]); changed(); }));
+  const cc = document.getElementById("classChips"); cc.innerHTML = "";
+  for (const c of [...D.classes, "?"]) cc.append(chip(c === "?" ? "unlabeled (test)" : c, classColor(c), S.classes.has(c),
+    () => { S.classes.has(c) ? S.classes.delete(c) : S.classes.add(c); changed(); },
+    () => { S.classes = new Set([c]); if (c === "?") S.splits = new Set(["test"]); changed(); }));
+}
+document.getElementById("allClasses").onclick = () => { S.classes = new Set([...D.classes, "?"]); S.splits = new Set(SPLITS); changed(); };
+
+const TABS = [...document.querySelectorAll("section.tab")].map(s => s.dataset.tab);
+const rendered = {};
+function showTab(t) {
+  S.tab = t;
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("on", s.dataset.tab === t));
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.textContent === t));
+  try { localStorage.setItem("lc_tab", t); } catch (e) {}
+  RENDER[t]();
+  rendered[t] = true;
+  window.dispatchEvent(new Event("resize"));
+}
+const tabsEl = document.getElementById("tabs");
+for (const t of TABS) { const b = document.createElement("button"); b.textContent = t; b.onclick = () => showTab(t); tabsEl.append(b); }
+function changed() { renderChips(); for (const k in rendered) rendered[k] = false; RENDER[S.tab](); rendered[S.tab] = true; }
+
+/* ---------- theme ---------- */
+document.getElementById("themeBtn").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+  try { localStorage.setItem("lc_theme", document.documentElement.dataset.theme); } catch (e) {}
+  changed();
+};
+
+/* ---------- selection drawer ---------- */
+function fillSelect(el, keys, val, extra = []) {
+  el.innerHTML = extra.map(([v, l]) => `<option value="${v}">${l}</option>`).join("") + keys.map(k => `<option value="${k}">${fname(k)}</option>`).join("");
+  if (val) el.value = val;
+}
+fillSelect(document.getElementById("selSort"), PLAIN_FEATS, "", [["", "as selected"]]);
+function setSelection(idx, why) {
+  S.sel = idx; S.selWhy = why || "";
+  const d = document.getElementById("drawer"); d.classList.remove("min");
+  document.getElementById("selToggle").textContent = "collapse";
+  renderSelection();
+}
+function thumb(i, opts = {}) {
+  const el = document.createElement("div");
+  el.className = "thumb"; el.title = `${D.filename[i]}\n${D.split[i]} · ${D.label[i]}`;
+  const extra = opts.value != null ? `<span>${fmt(opts.value)}</span>` : `<span>${D.split[i][0]}</span>`;
+  el.innerHTML = `<img loading="lazy" src="${imgSrc(i)}"><span class="bar" style="background:${classColor(D.label[i])}"></span>` +
+    (opts.tags === false ? "" : `<span class="tag"><span>${D.label[i] === "?" ? "test" : D.label[i].replace("class_", "c")}</span>${extra}</span>`);
+  el.onclick = () => openDetail(i);
+  return el;
+}
+function renderSelection() {
+  const key = document.getElementById("selSort").value;
+  let idx = S.sel.slice();
+  if (key) idx.sort((a, b) => (C[key][b] ?? -Infinity) - (C[key][a] ?? -Infinity));
+  document.getElementById("selInfo").textContent = idx.length ? `${idx.length.toLocaleString()} images ${S.selWhy ? "— " + S.selWhy : ""}${idx.length > 400 ? " (showing 400)" : ""}` : "empty";
+  const g = document.getElementById("selGrid"); g.innerHTML = "";
+  for (const i of idx.slice(0, 400)) g.append(thumb(i, key ? { value: C[key][i] } : {}));
+}
+document.getElementById("selSort").onchange = renderSelection;
+document.getElementById("selToggle").onclick = e => { const d = document.getElementById("drawer"); d.classList.toggle("min"); e.target.textContent = d.classList.contains("min") ? "expand" : "collapse"; };
+document.getElementById("selClear").onclick = () => setSelection([], "");
+document.getElementById("selCsv").onclick = () => navigator.clipboard?.writeText(S.sel.map(i => `${D.split[i]}/${D.filename[i]},${D.label[i]}`).join("\n"));
+document.getElementById("selBrowse").onclick = () => { BR.only = S.sel.slice(); BR.page = 0; showTab("Browser"); };
+
+/* ---------- detail modal ---------- */
+function openDetail(i) {
+  const m = document.getElementById("modal"), box = document.getElementById("modalBox");
+  const rows = PLAIN_FEATS.map(k => `<div title="${FEATS[k][1]}"><b>${fname(k)}</b><span>${fmt(C[k][i], 4)}</span></div>`).join("");
+  box.innerHTML = `
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">${D.label[i] === "?" ? "test (unlabeled)" : D.label[i]} <span class="pill">${D.split[i]}</span></h2>
+      <span><button class="btn" id="mdPrev">‹</button> <button class="btn" id="mdNext">›</button> <button class="btn" id="mdClose">close ✕</button></span></div>
+    <div class="muted" style="word-break:break-all">${D.filename[i]} · row ${i} · nearest train centroid: ${D.nearest_centroid[i]}</div>
+    <div class="row" style="align-items:flex-start; gap:16px; margin-top:10px">
+      <div><img class="big" src="${imgSrc(i)}"><div class="row" style="margin-top:6px">
+        <img src="${imgSrc(i)}" style="width:64px;image-rendering:auto" title="native 64×64">
+        <img src="${imgSrc(i)}" style="width:128px;image-rendering:auto;filter:grayscale(1)" title="luma"></div></div>
+      <div style="flex:1; min-width:260px"><div class="meta">${rows}</div></div>
+    </div>
+    <h3>12 nearest neighbours in ViT embedding space (all splits) — cosine similarity</h3>
+    <div class="thumbs" id="mdNN" style="--thumb:100px"></div>`;
+  const nn = document.getElementById("mdNN");
+  D.nn_idx[i].forEach((j, r) => nn.append(thumb(j, { value: D.nn_sim[i][r] })));
+  const list = S.sel.length ? S.sel : null, pos = list ? list.indexOf(i) : -1;
+  document.getElementById("mdClose").onclick = closeDetail;
+  document.getElementById("mdPrev").onclick = () => openDetail(pos > 0 ? list[pos - 1] : Math.max(0, i - 1));
+  document.getElementById("mdNext").onclick = () => openDetail(pos >= 0 && pos < list.length - 1 ? list[pos + 1] : Math.min(N - 1, i + 1));
+  m.classList.add("on");
+}
+function closeDetail() { document.getElementById("modal").classList.remove("on"); }
+document.getElementById("modal").onclick = e => { if (e.target.id === "modal") closeDetail(); };
+document.addEventListener("keydown", e => {
+  if (!document.getElementById("modal").classList.contains("on")) return;
+  if (e.key === "Escape") closeDetail();
+  if (e.key === "ArrowLeft") document.getElementById("mdPrev").click();
+  if (e.key === "ArrowRight") document.getElementById("mdNext").click();
+});
+
+/* ---------- stats helpers ---------- */
+const vals = (k, idx) => idx.map(i => C[k][i]).filter(v => v != null);
+const mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1);
+function ks(a, b) {
+  if (!a.length || !b.length) return null;
+  a = a.slice().sort((x, y) => x - y); b = b.slice().sort((x, y) => x - y);
+  let i = 0, j = 0, d = 0;
+  while (i < a.length && j < b.length) {
+    const v = Math.min(a[i], b[j]);
+    while (i < a.length && a[i] <= v) i++;
+    while (j < b.length && b[j] <= v) j++;
+    d = Math.max(d, Math.abs(i / a.length - j / b.length));
+  }
+  return d;
+}
+function pearson(x, y) {
+  let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < x.length; i++) { const a = x[i], b = y[i]; if (a == null || b == null) continue; n++; sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b; }
+  const cov = sxy / n - sx / n * sy / n, vx = sxx / n - (sx / n) ** 2, vy = syy / n - (sy / n) ** 2;
+  return cov / Math.sqrt(vx * vy);
+}
+
+/* ---------- OVERVIEW ---------- */
+function renderOverview() {
+  const v = visIdx();
+  const per = s => D.split.filter(x => x === s).length;
+  const modes = Object.entries(D.modes).map(([k, n]) => `${k}: ${n}`).join(", ");
+  document.getElementById("subtitle").textContent = `${N.toLocaleString()} images · ${D.classes.length} classes · 64×64 RGB`;
+  document.getElementById("kpis").innerHTML = [
+    [per("train").toLocaleString(), "train (labeled)"], [per("validation").toLocaleString(), "validation (labeled)"],
+    [per("test").toLocaleString(), "test (unlabeled)"], [v.length.toLocaleString(), "rows passing filter"],
+    [D.exact_dups.length, "exact-duplicate groups"], [D.near_pairs.length, `near-dup pairs (cos ≥ ${D.near_dup_cosine})`],
+    [modes, "PNG modes"],
+  ].map(([a, b]) => `<div class="kpi"><div class="v">${a}</div><div class="l">${b}</div></div>`).join("");
+
+  const traces = SPLITS.filter(s => S.splits.has(s)).map(s => {
+    const cls = shownClasses();
+    return { type: "bar", name: s, x: cls, y: cls.map(c => v.filter(i => D.split[i] === s && D.label[i] === c).length),
+      marker: { color: SPLIT_COLORS[s], line: { color: css("--surface"), width: 2 } }, hovertemplate: `${s} · %{x}: %{y}<extra></extra>` };
+  });
+  const el = document.getElementById("countPlot");
+  Plotly.react(el, traces, baseLayout({ barmode: "stack", yaxis: { title: "images", gridcolor: css("--grid") } }), CFG);
+  el.removeAllListeners?.("plotly_click");
+  el.on("plotly_click", ev => { const p = ev.points[0]; const s = p.data.name, c = p.x;
+    setSelection(v.filter(i => D.split[i] === s && D.label[i] === c), `${s} · ${c}`); });
+
+  renderScore();
+  const train = D.split.map((s, i) => s === "train" ? i : -1).filter(i => i >= 0);
+  const perClass = D.classes.map(c => train.filter(i => D.label[i] === c).length);
+  document.getElementById("notes").innerHTML = `
+    <div class="note"><b>Metric.</b> Accuracy is measured after fine-tuning <i>ImageNet ViT-B/16</i> with the fixed official hyper-parameters (5 epochs, AdamW lr 3e-5, wd 0.05, bs 32, cosine) <i>only</i> on the distilled images; checkpoint chosen by validation accuracy. Images are upsampled 64 → 256 → crop 224, so a 64×64 synthetic image is all the model sees.</div>
+    <div class="note"><b>Balanced classes.</b> Train per class: ${perClass.join(", ")} (min ${Math.min(...perClass)}, max ${Math.max(...perClass)}).</div>
+    <div class="note"><b>Format quirks.</b> <code>sample_submission.csv</code> header is <code>filename,class</code> while the Evaluation page and the official baseline write <code>filename,label</code>; its sentinel row says <code>__num_train_images__,10000</code>. <code>test.csv</code> has an empty second column. Filenames are SHA-256 hex <code>.png</code>, not <code>train_00001.png</code> as the data page says.</div>
+    <div class="note"><b>Test images are shown for distribution-shift checks only.</b> The rules forbid using test labels or spatial features in the distillation process — nothing derived from the test rows here should feed the pipeline.</div>
+    <div class="muted">Data root: ${D.data_root}. ViT embedding PCA: first 10 components explain ${D.pca_var.map(x => (x * 100).toFixed(1) + "%").join(", ")} of variance.</div>`;
+}
+function renderScore() {
+  const lnMax = Math.log(18900);
+  const n = Math.round(10 ** +document.getElementById("nSlider").value);
+  const acc = +document.getElementById("accIn").value;
+  const eff = 1 - Math.log(n) / lnMax;
+  document.getElementById("nVal").textContent = n.toLocaleString();
+  document.getElementById("scoreOut").innerHTML = `efficiency <b>${eff.toFixed(3)}</b> · final <b>${(0.5 * acc + 0.5 * eff).toFixed(4)}</b>`;
+  const ns = []; for (let e = 0; e <= 4.2765; e += 0.02) ns.push(10 ** e);
+  const accs = [0.5, 0.7, 0.85, 0.95];
+  const tr = accs.map((a, k) => ({ x: ns, y: ns.map(m => 0.5 * a + 0.5 * (1 - Math.log(m) / lnMax)), name: `acc ${a}`, mode: "lines",
+    line: { width: 2, color: CLASS_COLORS[k] }, hovertemplate: `acc ${a}, n=%{x:.0f}: %{y:.3f}<extra></extra>` }));
+  tr.push({ x: [n], y: [0.5 * acc + 0.5 * eff], mode: "markers", name: "you", marker: { size: 11, color: css("--text"), line: { width: 2, color: css("--surface") } }, hovertemplate: "n=%{x}: %{y:.4f}<extra></extra>" });
+  const ref = [10, 100, 1000].map(m => ({ type: "line", x0: m, x1: m, y0: 0, y1: 1, yref: "paper", line: { color: css("--border"), dash: "dot", width: 1 } }));
+  Plotly.react("scorePlot", tr, baseLayout({ xaxis: { type: "log", title: "n_train (log)", gridcolor: css("--grid") }, yaxis: { title: "final score", range: [0.2, 1], gridcolor: css("--grid") }, shapes: ref }), CFG);
+}
+document.getElementById("nSlider").oninput = renderScore;
+document.getElementById("accIn").oninput = renderScore;
+
+/* ---------- DISTRIBUTIONS ---------- */
+const distFeat = document.getElementById("distFeat");
+fillSelect(distFeat, PLAIN_FEATS, "brightness");
+["distFeat", "distMode", "distBins", "distNorm"].forEach(id => document.getElementById(id).onchange = renderDist);
+function renderDist() {
+  const k = distFeat.value, mode = document.getElementById("distMode").value;
+  const bins = +document.getElementById("distBins").value, norm = document.getElementById("distNorm").checked;
+  document.getElementById("featDesc").innerHTML = `<b>${fname(k)}</b> — ${FEATS[k][1]}`;
+  const v = visIdx();
+  const groups = mode === "split" ? SPLITS.filter(s => S.splits.has(s)).map(s => [s, SPLIT_COLORS[s], v.filter(i => D.split[i] === s)])
+                                  : shownClasses().map(c => [c, classColor(c), v.filter(i => D.label[i] === c)]);
+  const groupsNZ = groups.filter(g => g[2].some(i => C[k][i] != null));
+  const all = vals(k, v); const lo = Math.min(...all), hi = Math.max(...all), size = (hi - lo) / bins || 1;
+  let traces, layout = baseLayout({ xaxis: { title: fname(k), gridcolor: css("--grid") }, dragmode: "select" });
+  const idxOf = []; // per trace, row indices in point order
+  if (mode === "hist" || mode === "split") {
+    traces = groupsNZ.map(([name, col, idx]) => { const ii = idx.filter(i => C[k][i] != null); idxOf.push(ii);
+      return { type: "histogram", name, x: ii.map(i => C[k][i]), xbins: { start: lo, end: hi + size, size }, opacity: mode === "split" ? 0.55 : 0.6,
+        histnorm: norm ? "probability density" : "", marker: { color: col, line: { color: css("--surface"), width: 0.5 } } }; });
+    layout.barmode = "overlay"; layout.yaxis = { title: norm ? "density" : "count", gridcolor: css("--grid") };
+  } else if (mode === "ecdf") {
+    traces = groupsNZ.map(([name, col, idx]) => { const ii = idx.filter(i => C[k][i] != null).sort((a, b) => C[k][a] - C[k][b]); idxOf.push(ii);
+      return { type: GL, mode: "lines", name, x: ii.map(i => C[k][i]), y: ii.map((_, r) => (r + 1) / ii.length), line: { color: col, width: 2 } }; });
+    layout.yaxis = { title: "fraction ≤ x", gridcolor: css("--grid") };
+  } else {
+    traces = groupsNZ.map(([name, col, idx]) => { const ii = idx.filter(i => C[k][i] != null); idxOf.push(ii);
+      const t = { type: mode, name, y: ii.map(i => C[k][i]), marker: { color: col, size: 3, opacity: 0.4 }, line: { color: col }, customdata: ii, hovertemplate: `${name}: %{y}<extra></extra>` };
+      if (mode === "box") Object.assign(t, { boxpoints: "all", jitter: 0.6, pointpos: 0 });
+      else Object.assign(t, { points: false, box: { visible: true }, meanline: { visible: true } });
+      return t; });
+    layout.yaxis = { title: fname(k), gridcolor: css("--grid") }; layout.xaxis = { gridcolor: css("--grid") }; layout.showlegend = false;
+  }
+  const el = document.getElementById("distPlot");
+  Plotly.react(el, traces, layout, CFG);
+  el.removeAllListeners?.("plotly_click"); el.removeAllListeners?.("plotly_selected");
+  const collect = pts => { const out = new Set();
+    for (const p of pts) { const ii = idxOf[p.curveNumber];
+      if (p.pointNumbers) p.pointNumbers.forEach(n => out.add(ii[n])); else if (p.customdata != null && mode !== "violin") out.add(p.customdata); else if (p.pointNumber != null) out.add(ii[p.pointNumber]); }
+    return [...out]; };
+  el.on("plotly_click", ev => { const p = ev.points[0];
+    if (mode === "violin" || (mode === "box" && p.customdata == null)) { const ii = idxOf[p.curveNumber]; setSelection(ii.slice().sort((a, b) => C[k][b] - C[k][a]), `${p.data.name}, sorted by ${fname(k)}`); return; }
+    if (mode === "box") { openDetail(p.customdata); return; }
+    const sel = collect(ev.points); setSelection(sel, `${p.data.name}, ${fname(k)} bin ≈ ${fmt(p.x)}`); });
+  el.on("plotly_selected", ev => { if (!ev) return; const sel = collect(ev.points); if (sel.length) setSelection(sel, `${fname(k)} range selection`); });
+  renderFeatTable(v);
+}
+function renderFeatTable(v) {
+  const cls = D.classes.filter(c => S.classes.has(c));
+  const tr = v.filter(i => D.split[i] === "train"), te = v.filter(i => D.split[i] === "test");
+  let h = `<tr><th>feature</th>${cls.map(c => `<th style="color:${classColor(c)}">${c.replace("class_", "c")}</th>`).join("")}<th>η²</th><th>KS train→test</th></tr>`;
+  for (const k of PLAIN_FEATS) {
+    const byC = cls.map(c => vals(k, v.filter(i => D.label[i] === c)));
+    const allv = byC.flat(), gm = mean(allv);
+    const ssb = byC.reduce((s, a) => s + a.length * (mean(a) - gm) ** 2, 0), sst = allv.reduce((s, x) => s + (x - gm) ** 2, 0);
+    const eta = sst ? ssb / sst : null, d = ks(vals(k, tr), vals(k, te));
+    const means = byC.map(mean), mn = Math.min(...means), mx = Math.max(...means);
+    h += `<tr class="click" data-k="${k}"><td>${fname(k)}</td>${means.map(m => `<td style="background:rgba(42,120,214,${mx > mn ? (0.05 + 0.35 * (m - mn) / (mx - mn)).toFixed(2) : 0})">${fmt(m)}</td>`).join("")}` +
+      `<td><b>${fmt(eta, 2)}</b></td><td style="color:${d > 0.1 ? css("--bad") : "inherit"}">${d == null ? "—" : d.toFixed(3)}</td></tr>`;
+  }
+  const t = document.getElementById("featTable"); t.innerHTML = h;
+  t.querySelectorAll("tr.click").forEach(r => r.onclick = () => { distFeat.value = r.dataset.k; renderDist(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+}
+
+/* ---------- RELATIONSHIPS ---------- */
+const scX = document.getElementById("scX"), scY = document.getElementById("scY"), scC = document.getElementById("scC");
+fillSelect(scX, FEAT_KEYS, "saturation"); fillSelect(scY, FEAT_KEYS, "brightness");
+fillSelect(scC, PLAIN_FEATS, "class", [["class", "class"], ["split", "split"]]);
+["scX", "scY", "scC", "scN"].forEach(id => document.getElementById(id).onchange = renderScatter);
+document.getElementById("swapXY").onclick = () => { const t = scX.value; scX.value = scY.value; scY.value = t; renderScatter(); };
+function subsample(idx, n) { if (idx.length <= n) return idx; const step = idx.length / n; const o = []; for (let k = 0; k < n; k++) o.push(idx[Math.floor(k * step)]); return o; }
+function colorTraces(idx, colorBy, xk, yk, size, extraHover = "") {
+  const mk = (ii, name, col) => ({ type: GL, mode: "markers", name, x: ii.map(i => C[xk][i]), y: ii.map(i => C[yk][i]), customdata: ii,
+    marker: { color: col, size, opacity: 0.75, line: { width: 0 } }, hovertemplate: `${name}<br>${fname(xk)} %{x}<br>${fname(yk)} %{y}${extraHover}<extra></extra>` });
+  if (colorBy === "class") return shownClasses().map(c => mk(idx.filter(i => D.label[i] === c), c === "?" ? "test" : c, classColor(c))).filter(t => t.x.length);
+  if (colorBy === "split") return SPLITS.map(s => mk(idx.filter(i => D.split[i] === s), s, SPLIT_COLORS[s])).filter(t => t.x.length);
+  const ii = idx.filter(i => C[colorBy][i] != null);
+  const t = mk(ii, fname(colorBy), ii.map(i => C[colorBy][i]));
+  Object.assign(t.marker, { colorscale: [[0, "#cde2fb"], [0.5, "#3987e5"], [1, "#0d366b"]], showscale: true, colorbar: { title: { text: fname(colorBy), side: "right" }, thickness: 10 } });
+  return [t];
+}
+function wirePoints(el, why) {
+  el.removeAllListeners?.("plotly_click"); el.removeAllListeners?.("plotly_selected"); el.removeAllListeners?.("plotly_hover");
+  el.on("plotly_click", ev => { const p = ev.points[0]; if (p.customdata != null) openDetail(p.customdata); });
+  el.on("plotly_selected", ev => { if (!ev || !ev.points.length) return; setSelection(ev.points.map(p => p.customdata).filter(x => x != null), why()); });
+}
+function renderScatter() {
+  const xk = scX.value, yk = scY.value;
+  const idx = subsample(visIdx().filter(i => C[xk][i] != null && C[yk][i] != null), +document.getElementById("scN").value);
+  const el = document.getElementById("scatterPlot");
+  Plotly.react(el, colorTraces(idx, scC.value, xk, yk, 5), baseLayout({ dragmode: "lasso", xaxis: { title: fname(xk), gridcolor: css("--grid") }, yaxis: { title: fname(yk), gridcolor: css("--grid") }, legend: { orientation: "v", x: 1.02, y: 1 } }), CFG);
+  wirePoints(el, () => `lasso on ${fname(xk)} × ${fname(yk)}`);
+  el.on("plotly_hover", ev => { const i = ev.points[0].customdata; if (i == null) return;
+    document.getElementById("hoverPrev").innerHTML = `<img src="${imgSrc(i)}" style="width:96px;image-rendering:pixelated;border-radius:6px"><span class="muted">${D.split[i]} · ${D.label[i]}<br>${fname(xk)} ${fmt(C[xk][i])}<br>${fname(yk)} ${fmt(C[yk][i])}</span>`; });
+}
+function renderCorr() {
+  const v = visIdx();
+  const cols = PLAIN_FEATS.map(k => v.map(i => C[k][i]));
+  const z = cols.map(a => cols.map(b => pearson(a, b)));
+  const names = PLAIN_FEATS.map(fname);
+  const el = document.getElementById("corrPlot");
+  Plotly.react(el, [{ type: "heatmap", z, x: names, y: names, zmin: -1, zmax: 1, customdata: PLAIN_FEATS.map(a => PLAIN_FEATS.map(b => [a, b])),
+    colorscale: [[0, "#e34948"], [0.5, css("--surface-2")], [1, "#2a78d6"]], hovertemplate: "%{y} × %{x}: r=%{z:.2f}<extra></extra>", xgap: 1, ygap: 1 }],
+    baseLayout({ margin: { l: 150, r: 10, t: 10, b: 140 }, yaxis: { autorange: "reversed" } }), CFG);
+  el.removeAllListeners?.("plotly_click");
+  el.on("plotly_click", ev => { const [a, b] = ev.points[0].customdata; scX.value = b; scY.value = a; renderScatter(); document.getElementById("scatterPlot").scrollIntoView({ behavior: "smooth" }); });
+
+  const cls = D.classes.filter(c => S.classes.has(c));
+  const lab = v.filter(i => D.label[i] !== "?");
+  const zz = cls.map(c => PLAIN_FEATS.map(k => { const a = vals(k, lab), m = mean(a), sd = Math.sqrt(mean(a.map(x => (x - m) ** 2))) || 1; return (mean(vals(k, lab.filter(i => D.label[i] === c))) - m) / sd; }));
+  const f = document.getElementById("fingerPlot");
+  Plotly.react(f, [{ type: "heatmap", z: zz, x: names, y: cls, zmid: 0, zmin: -2, zmax: 2, customdata: cls.map(() => PLAIN_FEATS),
+    colorscale: [[0, "#e34948"], [0.5, css("--surface-2")], [1, "#2a78d6"]], hovertemplate: "%{y} · %{x}: %{z:.2f} σ<extra></extra>", xgap: 1, ygap: 1 }],
+    baseLayout({ margin: { l: 70, r: 10, t: 10, b: 140 }, yaxis: { autorange: "reversed" } }), CFG);
+  f.removeAllListeners?.("plotly_click");
+  f.on("plotly_click", ev => { distFeat.value = ev.points[0].customdata; showTab("Distributions"); });
+}
+const SPLOM = new Set(["brightness", "saturation", "edge_density", "exg"]);
+function renderSplomPick() {
+  const box = document.getElementById("splomPick"); box.innerHTML = "";
+  for (const k of PLAIN_FEATS) box.append(chip(fname(k), css("--accent"), SPLOM.has(k), () => { SPLOM.has(k) ? SPLOM.delete(k) : SPLOM.add(k); renderSplomPick(); renderSplom(); }, () => { SPLOM.clear(); SPLOM.add(k); renderSplomPick(); renderSplom(); }));
+}
+function renderSplom() {
+  const ks_ = [...SPLOM]; if (ks_.length < 2) return;
+  const idx = subsample(visIdx(), 4000);
+  const traces = shownClasses().map(c => { const ii = idx.filter(i => D.label[i] === c); return { type: "splom", name: c === "?" ? "test" : c, customdata: ii,
+    dimensions: ks_.map(k => ({ label: fname(k), values: ii.map(i => C[k][i]) })), marker: { color: classColor(c), size: 3, opacity: 0.6 }, diagonal: { visible: false }, showupperhalf: false }; });
+  const el = document.getElementById("splomPlot");
+  const lay = baseLayout({ dragmode: "select", margin: { l: 60, r: 10, t: 10, b: 60 }, legend: { orientation: "h", y: -0.06 } });
+  ks_.forEach((_, n) => { lay[`xaxis${n ? n + 1 : ""}`] = { gridcolor: css("--grid") }; lay[`yaxis${n ? n + 1 : ""}`] = { gridcolor: css("--grid") }; });
+  Plotly.react(el, traces, lay, CFG);
+  wirePoints(el, () => "scatter-matrix selection");
+}
+function renderRel() { renderScatter(); renderCorr(); renderSplomPick(); renderSplom(); }
+
+/* ---------- EMBEDDING ---------- */
+const embC = document.getElementById("embC");
+fillSelect(embC, PLAIN_FEATS, "class", [["class", "class"], ["split", "split"]]);
+["embProj", "embC", "embSize"].forEach(id => document.getElementById(id).onchange = renderEmbScatter);
+function renderEmbScatter() {
+  const p = document.getElementById("embProj").value;
+  const el = document.getElementById("embPlot");
+  Plotly.react(el, colorTraces(visIdx(), embC.value, p + "_x", p + "_y", +document.getElementById("embSize").value),
+    baseLayout({ dragmode: "lasso", xaxis: { visible: false }, yaxis: { visible: false, scaleanchor: "x" }, legend: { orientation: "v", x: 1.0, y: 1 }, margin: { l: 10, r: 10, t: 10, b: 10 } }), CFG);
+  wirePoints(el, () => `lasso in ${p} embedding`);
+  el.on("plotly_hover", ev => { const i = ev.points[0].customdata; if (i == null || !document.getElementById("embThumbs").checked) return;
+    document.getElementById("embSide").innerHTML = `<img src="${imgSrc(i)}" style="width:220px;image-rendering:pixelated;border-radius:8px"><div class="muted">${D.split[i]} · ${D.label[i]}<br>kNN agreement ${fmt(C.knn_agreement[i])}<br>typicality ${fmt(C.typicality[i])}</div>
+      <div class="thumbs" style="--thumb:66px;margin-top:6px">${D.nn_idx[i].slice(0, 6).map(j => `<div class="thumb"><img src="${imgSrc(j)}"><span class="bar" style="background:${classColor(D.label[j])}"></span></div>`).join("")}</div>`; });
+}
+function heat(elId, z, x, y, opts = {}) {
+  Plotly.react(elId, [{ type: "heatmap", z, x, y, colorscale: [[0, css("--surface-2")], [1, "#0d366b"]], xgap: 1, ygap: 1,
+    text: z.map(r => r.map(v => v.toFixed(2))), texttemplate: "%{text}", textfont: { size: 9 }, hovertemplate: opts.hover || "%{y} → %{x}: %{z:.3f}<extra></extra>", ...opts.trace }],
+    baseLayout({ margin: { l: 70, r: 10, t: 10, b: 70 }, yaxis: { autorange: "reversed" }, xaxis: { tickangle: -45 }, ...opts.layout }), CFG);
+}
+function renderEmb() {
+  renderEmbScatter();
+  const cl = D.classes;
+  const sim = D.centroid_sim.map(r => r.slice());
+  heat("centPlot", sim, cl, cl, { trace: { zmin: Math.min(...sim.flat()), zmax: 1 } });
+  const v = visIdx().filter(i => D.label[i] !== "?");
+  const M = cl.map(a => cl.map(b => 0)), rowsIdx = cl.map(a => cl.map(b => []));
+  for (const i of v) { const r = cl.indexOf(D.label[i]), c = cl.indexOf(D.nearest_centroid[i]); M[r][c]++; rowsIdx[r][c].push(i); }
+  const Mn = M.map(r => { const s = r.reduce((a, b) => a + b, 0) || 1; return r.map(x => x / s); });
+  heat("ncPlot", Mn, cl, cl, { hover: "true %{y} → nearest %{x}: %{z:.3f}<extra></extra>", layout: { xaxis: { title: "nearest centroid", tickangle: -45 }, yaxis: { title: "true label", autorange: "reversed" } } });
+  const nc = document.getElementById("ncPlot"); nc.removeAllListeners?.("plotly_click");
+  nc.on("plotly_click", ev => { const p = ev.points[0]; setSelection(rowsIdx[cl.indexOf(p.y)][cl.indexOf(p.x)], `true ${p.y}, nearest centroid ${p.x}`); });
+  const means = cl.map(c => mean(vals("knn_agreement", v.filter(i => D.label[i] === c))));
+  const kp = document.getElementById("knnPlot");
+  Plotly.react(kp, [{ type: "bar", x: cl, y: means, marker: { color: cl.map(classColor), line: { color: css("--surface"), width: 2 } }, text: means.map(m => m.toFixed(2)), textposition: "outside", hovertemplate: "%{x}: %{y:.3f}<extra></extra>" }],
+    baseLayout({ yaxis: { range: [0, 1.08], title: "mean agreement", gridcolor: css("--grid") }, xaxis: { tickangle: -45 }, showlegend: false }), CFG);
+  kp.removeAllListeners?.("plotly_click");
+  kp.on("plotly_click", ev => { const c = ev.points[0].x; setSelection(v.filter(i => D.label[i] === c).sort((a, b) => C.knn_agreement[a] - C.knn_agreement[b]), `${c}, lowest kNN agreement first`); });
+}
+
+/* ---------- CLASS ATLAS ---------- */
+["atlasSplit", "atlasSort", "atlasK"].forEach(id => document.getElementById(id).onchange = renderAtlas);
+document.getElementById("atlasShuffle").onclick = renderAtlas;
+["histCh", "histSplit"].forEach(id => document.getElementById(id).onchange = renderPixHist);
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function renderAtlas() {
+  const sp = document.getElementById("atlasSplit").value, mode = document.getElementById("atlasSort").value, K = +document.getElementById("atlasK").value;
+  const box = document.getElementById("atlas"); box.innerHTML = "";
+  for (const c of D.classes.filter(c => S.classes.has(c))) {
+    const agg = D.aggregates.find(a => a.split === sp && a.label === c);
+    let ii = []; for (let i = 0; i < N; i++) if (D.split[i] === sp && D.label[i] === c) ii.push(i);
+    if (mode === "random") ii = shuffle(ii);
+    else if (mode === "typ_hi") ii.sort((a, b) => C.typicality[b] - C.typicality[a]);
+    else if (mode === "typ_lo") ii.sort((a, b) => C.typicality[a] - C.typicality[b]);
+    else ii.sort((a, b) => C.knn_agreement[a] - C.knn_agreement[b]);
+    const row = document.createElement("div"); row.className = "card atlas"; row.style.padding = "8px";
+    row.innerHTML = `<div class="row" style="justify-content:space-between"><b style="color:${classColor(c)}">■ ${c}</b><span class="muted">n=${agg ? agg.n : 0} · kNN agreement ${fmt(mean(vals("knn_agreement", ii)))} · <a href="#" class="more">all in drawer</a></span></div>
+      <div class="row" style="align-items:flex-start;flex-wrap:nowrap;gap:10px">
+        <div class="cell" style="width:96px;flex:0 0 96px"><img src="${agg ? agg.mean_img : ""}">mean</div>
+        <div class="cell" style="width:96px;flex:0 0 96px"><img src="${agg ? agg.std_img : ""}">std</div>
+        <div class="thumbs" style="--thumb:80px;flex:1"></div></div>`;
+    const g = row.querySelector(".thumbs");
+    ii.slice(0, K).forEach(i => g.append(thumb(i, { value: mode === "random" ? null : (mode.startsWith("typ") ? C.typicality[i] : C.knn_agreement[i]) })));
+    row.querySelector(".more").onclick = e => { e.preventDefault(); setSelection(ii, `${sp} · ${c} (${document.getElementById("atlasSort").selectedOptions[0].text})`); };
+    box.append(row);
+  }
+  renderPixHist();
+}
+function renderPixHist() {
+  const ch = +document.getElementById("histCh").value, sp = document.getElementById("histSplit").value;
+  const x = [...Array(32).keys()].map(b => b * 8 + 4);
+  const tr = D.aggregates.filter(a => a.split === sp && S.classes.has(a.label)).map(a => ({ type: "scatter", mode: "lines", name: a.label === "?" ? "test" : a.label, x, y: a.hist[ch],
+    line: { width: 2, color: classColor(a.label) }, hovertemplate: `${a.label} %{x}: %{y:.3f}<extra></extra>` }));
+  Plotly.react("pixHist", tr, baseLayout({ xaxis: { title: `${"RGB"[ch]} intensity (0–255)`, gridcolor: css("--grid") }, yaxis: { title: "fraction of pixels", gridcolor: css("--grid") }, legend: { orientation: "v", x: 1.02, y: 1 } }), CFG);
+}
+
+/* ---------- BROWSER ---------- */
+const BR = { page: 0, only: null };
+fillSelect(document.getElementById("brSort"), PLAIN_FEATS, "", [["", "row order"]]);
+fillSelect(document.getElementById("brRF"), PLAIN_FEATS, "", [["", "— none —"]]);
+["brSort", "brDir", "brRF", "brLo", "brHi", "brPP", "brTags"].forEach(id => document.getElementById(id).onchange = () => { BR.page = 0; renderBrowser(); });
+document.getElementById("brSize").oninput = e => document.getElementById("brGrid").style.setProperty("--thumb", e.target.value + "px");
+document.getElementById("brPrev").onclick = () => { BR.page = Math.max(0, BR.page - 1); renderBrowser(); };
+document.getElementById("brNext").onclick = () => { BR.page++; renderBrowser(); };
+let brRand = null;
+function renderBrowser() {
+  let idx = (BR.only || visIdx()).filter(visible);
+  const rf = document.getElementById("brRF").value, lo = document.getElementById("brLo").value, hi = document.getElementById("brHi").value;
+  if (rf) idx = idx.filter(i => C[rf][i] != null && (lo === "" || C[rf][i] >= +lo) && (hi === "" || C[rf][i] <= +hi));
+  const sk = document.getElementById("brSort").value, dir = document.getElementById("brDir").value;
+  if (dir === "rand") { if (!brRand || brRand.length !== N) brRand = shuffle([...Array(N).keys()]).reduce((m, i, r) => (m[i] = r, m), []); idx.sort((a, b) => brRand[a] - brRand[b]); }
+  else if (sk) idx.sort((a, b) => ((C[sk][a] ?? -Infinity) - (C[sk][b] ?? -Infinity)) * (dir === "asc" ? 1 : -1));
+  const pp = +document.getElementById("brPP").value, pages = Math.max(1, Math.ceil(idx.length / pp));
+  BR.page = Math.min(BR.page, pages - 1);
+  document.getElementById("brInfo").innerHTML = `${idx.length.toLocaleString()} images${BR.only ? ` (from selection — <a href="#" id="brAll">show all</a>)` : ""} · page ${BR.page + 1}/${pages}`;
+  const a = document.getElementById("brAll"); if (a) a.onclick = e => { e.preventDefault(); BR.only = null; renderBrowser(); };
+  const g = document.getElementById("brGrid"); g.innerHTML = "";
+  g.style.setProperty("--thumb", document.getElementById("brSize").value + "px");
+  const tags = document.getElementById("brTags").checked;
+  for (const i of idx.slice(BR.page * pp, (BR.page + 1) * pp)) g.append(thumb(i, { tags, value: sk ? C[sk][i] : null }));
+}
+
+/* ---------- DUPLICATES ---------- */
+const pairType = (i, j) => [D.split[i], D.split[j]].sort().join(" ↔ ");
+function renderDups() {
+  const ex = document.getElementById("exactDup");
+  ex.innerHTML = D.exact_dups.length ? "" : `<p>None — no two images share identical pixels.</p>`;
+  for (const grp of D.exact_dups.slice(0, 200)) {
+    const labels = new Set(grp.map(i => D.label[i]).filter(l => l !== "?"));
+    const d = document.createElement("div"); d.className = "card"; d.style.padding = "6px";
+    d.innerHTML = `<div class="muted">${grp.map(i => D.split[i]).join(", ")} ${labels.size > 1 ? `<b style="color:${css("--bad")}">label conflict: ${[...labels].join(" vs ")}</b>` : ""}</div><div class="thumbs" style="--thumb:80px"></div>`;
+    grp.forEach(i => d.querySelector(".thumbs").append(thumb(i))); ex.append(d);
+  }
+  document.getElementById("nearDesc").innerHTML = `Pairs that are mutual-or-one-way top-12 neighbours with ViT cosine ≥ ${D.near_dup_cosine}. The dHash Hamming distance (0–64, bits differing in a 9×8 gradient hash) is shown too: ≤ 5 usually means the same scene, possibly re-encoded or shifted — <i>except</i> on flat, texture-less images, where every gradient bit is 0 and dHash = 0 is meaningless.` +
+    `<br>Pairs by class of the first image: ${Object.entries(D.near_pairs.reduce((m, [i]) => (m[D.label[i]] = (m[D.label[i]] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<b>${c === "?" ? "test" : c}</b> ${n}`).join(" · ")}. A count concentrated in one class usually means that class is visually homogeneous (e.g. water), not that it was copied.`;
+  const types = [...new Set(D.near_pairs.map(([i, j]) => pairType(i, j)))].sort();
+  const sel = document.getElementById("ndType");
+  if (!sel.options.length) { sel.innerHTML = `<option value="">all</option>` + types.map(t => `<option>${t}</option>`).join(""); sel.onchange = renderNear; document.getElementById("ndConflict").onchange = renderNear; }
+  let h = `<table class="t"><tr><th>pair type</th><th>pairs</th><th>label conflicts</th><th>dHash ≤ 5</th></tr>`;
+  for (const t of types) { const ps = D.near_pairs.filter(([i, j]) => pairType(i, j) === t);
+    const conf = ps.filter(([i, j]) => D.label[i] !== "?" && D.label[j] !== "?" && D.label[i] !== D.label[j]).length;
+    h += `<tr class="click" data-t="${t}"><td>${t}</td><td>${ps.length}</td><td>${conf}</td><td>${ps.filter(p => p[3] <= 5).length}</td></tr>`; }
+  document.getElementById("nearSummary").innerHTML = h + "</table>";
+  document.querySelectorAll("#nearSummary tr.click").forEach(r => r.onclick = () => { sel.value = r.dataset.t; renderNear(); });
+  renderNear();
+}
+function renderNear() {
+  const t = document.getElementById("ndType").value, onlyConf = document.getElementById("ndConflict").checked;
+  let ps = D.near_pairs.filter(([i, j]) => (!t || pairType(i, j) === t) && visible(i) && visible(j));
+  if (onlyConf) ps = ps.filter(([i, j]) => D.label[i] !== "?" && D.label[j] !== "?" && D.label[i] !== D.label[j]);
+  ps.sort((a, b) => b[2] - a[2]);
+  const box = document.getElementById("nearList"); box.innerHTML = `<div class="muted" style="margin:6px 0">${ps.length} pairs${ps.length > 150 ? " (showing 150 most similar)" : ""}</div>`;
+  const wrap = document.createElement("div"); wrap.className = "thumbs"; wrap.style.setProperty("--thumb", "200px");
+  for (const [i, j, s, ham] of ps.slice(0, 150)) {
+    const d = document.createElement("div"); d.className = "card"; d.style.padding = "4px"; d.style.margin = "0";
+    d.innerHTML = `<div class="thumbs" style="--thumb:90px"></div><div class="muted">cos ${s} · dHash ${ham}${D.label[i] !== D.label[j] && D.label[i] !== "?" && D.label[j] !== "?" ? ` · <b style="color:${css("--bad")}">conflict</b>` : ""}</div>`;
+    d.querySelector(".thumbs").append(thumb(i), thumb(j)); wrap.append(d);
+  }
+  box.append(wrap);
+}
+
+const RENDER = { "Overview": renderOverview, "Distributions": renderDist, "Relationships": renderRel, "Embedding": renderEmb, "Class atlas": renderAtlas, "Browser": renderBrowser, "Duplicates": renderDups };
+try { const th = localStorage.getItem("lc_theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
+renderChips();
+let startTab = new URLSearchParams(location.search).get("tab"); if (!startTab) try { startTab = localStorage.getItem("lc_tab"); } catch (e) {}
+showTab(TABS.includes(startTab) ? startTab : "Overview");
+</script>
+</body>
+</html>
