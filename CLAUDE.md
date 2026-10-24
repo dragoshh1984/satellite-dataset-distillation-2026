@@ -38,7 +38,8 @@ score = 0.5·test accuracy + 0.5·(1 − ln n_train / ln 18900).
 
 ## Layout
 - `src/landcover/` — library code (`metadata.py`: per-image stats, ViT embeddings, neighbours), page template,
-  `research_view.js` + `research_catalogue.json` (papers / models / datasets content).
+  `research_view.js` + `research_catalogue.json` (papers / models / datasets content), `ideas.json`
+  (team idea list; edited live via `scripts/serve_overview.py`).
 - `scripts/` — entry points (`setup_data.sh`, `build_dataset_overview.py`).
 - `third_party/challenge_2026_public/` — official baseline (read-only).
 - `outputs/` — generated artefacts, git-ignored; caches live under `outputs/*/cache`.

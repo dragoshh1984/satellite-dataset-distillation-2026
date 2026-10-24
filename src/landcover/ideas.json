@@ -1,0 +1,86 @@
+[
+ {
+  "id": "I-01",
+  "title": "Haze denoising / debiasing — should maybe be addressed (data is not atmospherically corrected)",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-02",
+  "title": "EuroSAT: Colour cast differs image to image",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-03",
+  "title": "EuroSAT: Bright surfaces clipped (27% of images touch 255)",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-04",
+  "title": "EuroSAT: Confused in paper: agricultural classes; Highway ↔ River",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-05",
+  "title": "EuroSAT: River ↔ Highway, SeaLake ↔ Pasture: mixed patches",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-06",
+  "title": "EuroSAT: ~1.6% flagged suspicious: 56 clear errors, 149 ambiguous",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-07",
+  "title": "EuroSAT: 640 m patch often holds several land uses",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-08",
+  "title": "EuroSAT: Single date; seasons vary within each class",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-09",
+  "title": "EuroSAT: Highway / River: thin objects, small share of the patch",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-10",
+  "title": "EuroSAT: SeaLake: many near-duplicates (flat water)",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-11",
+  "title": "EuroSAT: Class sizes 2000–3000 → imbalance",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-12",
+  "title": "EuroSAT: 64 px upsampled ×3.5 for the ViT",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-13",
+  "title": "EuroSAT: Random split: nearby patches may sit in train and test (unverified)",
+  "status": "later",
+  "added": "2026-10-24"
+ },
+ {
+  "id": "I-14",
+  "title": "EuroSAT: Public copies carry our test labels",
+  "status": "later",
+  "added": "2026-10-24"
+ }
+]

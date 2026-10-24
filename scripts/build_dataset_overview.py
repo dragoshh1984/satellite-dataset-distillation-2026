@@ -32,6 +32,7 @@ DEFAULT_DATA = Path(os.environ.get(
 TEMPLATE = REPO / "src" / "landcover" / "overview_template.html"
 RESEARCH_JS = REPO / "src" / "landcover" / "research_view.js"
 RESEARCH_CATALOGUE = REPO / "src" / "landcover" / "research_catalogue.json"
+IDEAS = REPO / "src" / "landcover" / "ideas.json"
 N_NEIGHBOURS = 12
 NEAR_DUP_COSINE = 0.97
 
@@ -162,6 +163,7 @@ def script_json(obj) -> str:
 
 def render_page(payload: dict | None, plotly_js: str) -> str:
     catalogue = json.loads(RESEARCH_CATALOGUE.read_text())
+    catalogue["ideas"] = json.loads(IDEAS.read_text())  # snapshot; live edits go through scripts/serve_overview.py
     research_js = RESEARCH_JS.read_text().replace("/*__RESEARCH__*/null", script_json(catalogue))
     html = (TEMPLATE.read_text()
             .replace("/*__PLOTLY__*/", plotly_js)

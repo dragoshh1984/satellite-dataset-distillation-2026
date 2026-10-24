@@ -14,8 +14,9 @@ Rules and details for agents: [`CLAUDE.md`](CLAUDE.md). Log: [`docs/JOURNAL.md`]
 ## Overview page
 ```bash
 uv run python scripts/build_dataset_overview.py   # → outputs/dataset_overview/index.html
+uv run python scripts/serve_overview.py           # http://localhost:8765 — Ideas edits save to src/landcover/ideas.json
 ```
-Three views: **Our data** (EDA + dataset specifics) · **Papers** · **Models & datasets**.
+Views: **Our data** · **EuroSAT** (notes) · **Papers** · **Models & datasets** · **Ideas** (editable).
 Papers/resources only, no data needed: [`docs/research.html`](docs/research.html) (`--research-only`).
 
 ## Evaluate

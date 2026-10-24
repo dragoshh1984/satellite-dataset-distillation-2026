@@ -257,7 +257,118 @@ function wireToc(toc) {
 }
 
 let VIEW = "data";
-function rerender() { if (VIEW === "papers") renderPapers(); else if (VIEW === "resources") renderResources(); }
+/* ---------- ideas: editable, auto-saved ----------
+   Served by scripts/serve_overview.py → saved to src/landcover/ideas.json via /api/ideas.
+   Opened as a plain file → saved in this browser (localStorage) only. */
+const IDEA_STATUS = { later: "warn", now: "ok", note: "", done: "ok", dropped: "bad" };
+const IDEAS = { list: null, mode: "loading", msg: "" };
+async function loadIdeas() {
+  if (location.protocol.startsWith("http")) {
+    try { const r = await fetch("api/ideas", { cache: "no-store" }); if (r.ok) { IDEAS.list = await r.json(); IDEAS.mode = "repo"; return; } } catch (e) {}
+  }
+  try { const ls = localStorage.getItem("lc_ideas"); if (ls) { IDEAS.list = JSON.parse(ls); IDEAS.mode = "browser"; return; } } catch (e) {}
+  IDEAS.list = structuredClone(R.ideas || []); IDEAS.mode = "browser";
+}
+async function saveIdeas() {
+  if (IDEAS.mode === "repo") {
+    try {
+      const r = await fetch("api/ideas", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(IDEAS.list) });
+      if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+      IDEAS.msg = `saved ${new Date().toLocaleTimeString()}`;
+    } catch (e) { IDEAS.msg = `NOT saved: ${e.message}`; }
+  } else {
+    try { localStorage.setItem("lc_ideas", JSON.stringify(IDEAS.list)); IDEAS.msg = `saved in this browser ${new Date().toLocaleTimeString()}`; }
+    catch (e) { IDEAS.msg = `NOT saved: ${e.message}`; }
+  }
+  const el = document.getElementById("ideasMsg"); if (el) el.textContent = IDEAS.msg;
+}
+function nextIdeaId() {
+  const n = Math.max(0, ...IDEAS.list.map(i => parseInt(String(i.id).replace(/\D/g, "")) || 0)) + 1;
+  return `I-${String(n).padStart(2, "0")}`;
+}
+async function renderIdeas() {
+  renderFilterChips([]);
+  if (IDEAS.list === null) await loadIdeas();
+  const body = document.getElementById("ideasBody");
+  const where = IDEAS.mode === "repo" ? "Auto-saved to <code>src/landcover/ideas.json</code>."
+    : "Auto-saved <b>in this browser only</b>. To save into the repo: <code>uv run python scripts/serve_overview.py</code>.";
+  const xs = IDEAS.list.filter(i => matches(`${i.id} ${i.title} ${i.status}`, []));
+  body.innerHTML = `<h2>Ideas &amp; open issues</h2>
+    <p class="lead">One line each. ${where} <span class="muted" id="ideasMsg">${esc(IDEAS.msg)}</span></p>
+    <div class="row" style="margin:6px 0 10px">
+      <input id="ideaNew" placeholder="New idea / issue — Enter to add" style="flex:1;min-width:260px">
+      <select id="ideaNewSt">${Object.keys(IDEA_STATUS).map(k => `<option>${k}</option>`).join("")}</select>
+      <button class="btn" id="ideaAdd">add</button>
+    </div>
+    <table class="t cmp idea"><tr><th>id</th><th>idea <span class="muted">(click to edit)</span></th><th>status</th><th>added</th><th></th></tr>
+    ${xs.map(i => `<tr data-id="${esc(i.id)}"><td>${esc(i.id)}</td>
+      <td contenteditable="plaintext-only" class="ideaTxt">${esc(i.title)}</td>
+      <td><select class="ideaSt bd ${IDEA_STATUS[i.status] ?? ""}">${Object.keys(IDEA_STATUS).map(k => `<option ${k === i.status ? "selected" : ""}>${k}</option>`).join("")}</select></td>
+      <td>${esc(i.added)}</td><td><button class="btn ideaDel" title="delete">✕</button></td></tr>`).join("")}</table>`;
+  const find = el => IDEAS.list.find(i => i.id === el.closest("tr").dataset.id);
+  const add = () => {
+    const inp = document.getElementById("ideaNew"), t = inp.value.trim(); if (!t) return;
+    IDEAS.list.push({ id: nextIdeaId(), title: t, status: document.getElementById("ideaNewSt").value, added: new Date().toISOString().slice(0, 10) });
+    saveIdeas().then(renderIdeas).then(() => document.getElementById("ideaNew").focus());
+  };
+  document.getElementById("ideaAdd").onclick = add;
+  document.getElementById("ideaNew").onkeydown = e => { if (e.key === "Enter") add(); };
+  body.querySelectorAll(".ideaTxt").forEach(td => {
+    td.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); td.blur(); } };
+    td.onblur = () => { const it = find(td), t = td.textContent.trim(); if (t && t !== it.title) { it.title = t; saveIdeas(); } else td.textContent = it.title; };
+  });
+  body.querySelectorAll(".ideaSt").forEach(sel => sel.onchange = () => { find(sel).status = sel.value; saveIdeas().then(renderIdeas); });
+  body.querySelectorAll(".ideaDel").forEach(b => b.onclick = () => {
+    const it = find(b); if (!confirm(`Delete ${it.id}: "${it.title}"?`)) return;
+    IDEAS.list = IDEAS.list.filter(x => x !== it); saveIdeas().then(renderIdeas);
+  });
+}
+
+/* ---------- EuroSAT notes (short on purpose) ---------- */
+const PAPER = "https://arxiv.org/abs/1709.00029", THESIS = "https://theses.liacs.nl/pdf/2025-2026-ChenHHao.pdf";
+const EUROSAT_NOTES = [
+  ["Facts", [
+    [`Sentinel-2A, 34 European countries, cities from Urban Atlas`, PAPER],
+    [`Geographic spread follows Urban Atlas city counts — uneven`, PAPER],
+    [`No atmospheric correction → colour cast; kept on purpose`, PAPER],
+    [`Low-cloud scenes; all 27k checked by hand; snow/ice removed`, PAPER],
+    [`RGB = B4/B3/B2, stretch 0–2750 → 1–255, JPEG`, "https://github.com/phelber/EuroSAT"],
+    [`PermanentCrop = orchards, vineyards, olive groves`, PAPER],
+    [`Residential = Urban Atlas "urban fabric"`, PAPER],
+    [`ResNet-50 reaches 98.6% (80/20 split) — near-saturated benchmark`, PAPER],
+    [`Original has geo-reference; ours has none (anonymised)`, "https://source.coop/nlebovits/eurosat-ms"],
+  ]],
+  ["Issues / challenges", [
+    [`Haze denoising / debiasing — should maybe be addressed`],
+    [`Colour cast differs image to image`, PAPER],
+    [`Bright surfaces clipped (27% of images touch 255)`],
+    [`Confused in paper: agricultural classes; Highway ↔ River`, PAPER],
+    [`River ↔ Highway, SeaLake ↔ Pasture: mixed patches`, THESIS],
+    [`~1.6% flagged suspicious: 56 clear errors, 149 ambiguous`, THESIS],
+    [`640 m patch often holds several land uses`, THESIS],
+    [`Single date; seasons vary within each class`],
+    [`Highway / River: thin objects, small share of the patch`],
+    [`SeaLake: many near-duplicates (flat water)`],
+    [`Class sizes 2000–3000 → imbalance`, PAPER],
+    [`64 px upsampled ×3.5 for the ViT`],
+    [`Random split: nearby patches may sit in train and test (unverified)`, "https://rsc4earth.de/publication/kattenborn-spatially-2022/"],
+    [`Public copies carry our test labels`],
+  ]],
+  ["Open questions", [
+    [`Ambiguous samples: keep or avoid?`],
+    [`Which classes need more of the budget?`],
+    [`Does season coverage matter at tiny n?`],
+    [`Do hazy / clipped images help or hurt?`],
+  ]],
+];
+function renderEurosat() {
+  renderFilterChips([]);
+  document.getElementById("eurosatBody").innerHTML = `<h2>EuroSAT — notes</h2>
+    <p class="lead">Short notes from the <a href="${PAPER}" target="_blank">paper</a>, a <a href="${THESIS}" target="_blank">2026 label-error study</a> and our measurements. ↗ = source.</p>
+    <div class="grid3">${EUROSAT_NOTES.map(([h, xs]) => `<div class="card"><h3 style="margin-top:0">${h}</h3><ul class="keys">${
+      xs.filter(([t]) => matches(t, [])).map(([t, u]) => `<li>${esc(t)}${u ? ` <a href="${u}" target="_blank" rel="noopener" title="source">↗</a>` : ""}</li>`).join("")}</ul></div>`).join("")}</div>`;
+}
+function rerender() { if (VIEW === "papers") renderPapers(); else if (VIEW === "resources") renderResources(); else if (VIEW === "ideas") renderIdeas(); else if (VIEW === "eurosat") renderEurosat(); }
 function setView(v, anchor) {
   VIEW = v;
   document.body.classList.remove("v-data", "v-papers", "v-resources"); document.body.classList.add(`v-${v}`);
@@ -299,7 +410,7 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("lightbox").onclick = () => document.getElementById("lightbox").classList.remove("on");
   const hasData = typeof D !== "undefined" && D;
   let start = location.hash.slice(1);
-  if (!["data", "papers", "resources"].includes(start)) { try { start = localStorage.getItem("lc_view"); } catch (e) {} }
-  if (!["data", "papers", "resources"].includes(start)) start = hasData ? "data" : "papers";
+  if (!["data", "eurosat", "papers", "resources", "ideas"].includes(start)) { try { start = localStorage.getItem("lc_view"); } catch (e) {} }
+  if (!["data", "eurosat", "papers", "resources", "ideas"].includes(start)) start = hasData ? "data" : "papers";
   setView(start);
 });

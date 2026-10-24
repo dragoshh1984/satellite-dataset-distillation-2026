@@ -14,3 +14,7 @@
 - Encoding signature measured on all 27k images: haze floor (median min 35), 27% of images touch 255 (fixed 0–2750 stretch), blue>red TOA cast, no JPEG blocking. External/synthetic images should reproduce these.
 - Forum rulings recorded: header `filename,label`; composites of several training images banned (rules out RDED-style stitching).
 - Key literature takeaway: with hard labels, coresets are the bar to beat (Hard Truths CVPR'26; DPD's own table). Plan: random frontier → TypiClust/k-medoids on ViT features → refine selected images → generative arm last.
+
+## 2026-10-24 — EuroSAT notes + editable ideas
+- New views: **EuroSAT** (short facts / issues / open questions from the paper and a 2026 label-error study) and **Ideas** (editable; `scripts/serve_overview.py` saves to `src/landcover/ideas.json`, plain-file mode saves to the browser only).
+- I-01: haze denoising / debiasing — should maybe be addressed.
