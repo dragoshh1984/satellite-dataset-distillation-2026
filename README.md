@@ -18,6 +18,7 @@ uv run python scripts/serve_overview.py           # http://localhost:8765 — Id
 ```
 Views: **Our data** · **EuroSAT** (notes) · **Papers** · **Models & datasets** · **Ideas** (editable).
 Papers/resources only, no data needed: [`docs/research.html`](docs/research.html) (`--research-only`).
+Challenge brief (task, score, evaluator, data, rules, literature, directions): [`docs/challenge_brief.html`](docs/challenge_brief.html).
 
 ## Evaluate
 ```bash

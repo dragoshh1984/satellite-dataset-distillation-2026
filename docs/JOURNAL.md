@@ -19,6 +19,10 @@
 - New views: **EuroSAT** (short facts / issues / open questions from the paper and a 2026 label-error study) and **Ideas** (editable; `scripts/serve_overview.py` saves to `src/landcover/ideas.json`, plain-file mode saves to the browser only).
 - I-01: haze denoising / debiasing — should maybe be addressed.
 
+## 2026-10-24 — challenge brief
+- Added `docs/challenge_brief.html`: a step-by-step brief (task → score → evaluator → data → rules → literature → three directions). Every claim is labelled fact / measured / inferred / hypothesis and cites its source (baseline.py line numbers at b2c5d00, forum threads, papers, this journal). It deliberately proposes no solution.
+- Noted while reading the evaluator: `baseline.py` does not write the `__num_train_images__` row; validation/test go through the IMAGENET1K_V1 preset (resize 256 → centre crop 224), training through RandomResizedCrop(224, 0.75–1) — train and test framings differ.
+
 ## 2026-10-26 — `saola`: full-data reference run (upper bound)
 - Unmodified `third_party/challenge_2026_public/baseline.py train` with defaults (ViT-B/16 IMAGENET1K_V1, 5 epochs, AdamW 3e-5, wd 0.05, bs 32, seed 42) on all 18,900 train images. The sha256 of baseline.py was checked after the run.
 - Val acc per epoch: 0.9649 / 0.9795 / 0.9815 / 0.9852 / **0.9872** (best = last, still rising). Train loss 0.176 → 0.011.
