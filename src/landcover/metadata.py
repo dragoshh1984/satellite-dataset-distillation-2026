@@ -60,6 +60,13 @@ def _dhash(gray: np.ndarray) -> int:
     return int(np.packbits(bits).view(">u8")[0])
 
 
+def _block_ratio(gray: np.ndarray) -> float:
+    """Mean |horizontal gradient| on 8-px block boundaries / elsewhere. ~1 = no JPEG blocking; >1.1 = visible blocks."""
+    dx = np.abs(np.diff(gray, axis=1))
+    inside = np.delete(dx, np.s_[7::8], axis=1).mean()
+    return float(dx[:, 7::8].mean() / inside) if inside > 0 else 1.0
+
+
 def pixel_stats(rgb_u8: np.ndarray) -> dict[str, float | int | str]:
     """Hand-crafted descriptors of one HxWx3 uint8 image. Values are in [0,1] pixel units unless noted."""
     rgb = rgb_u8.astype(np.float32) / 255.0
@@ -100,6 +107,12 @@ def pixel_stats(rgb_u8: np.ndarray) -> dict[str, float | int | str]:
         "exg": float((2 * g - r - b).mean()),  # excess-green, a crude vegetation proxy
         "dark_frac": float((luma < 0.1).mean()),
         "bright_frac": float((luma > 0.9).mean()),
+        # 8-bit encoding signature: haze floor (TOA offset), clipping at 255, JPEG 8x8 block edges
+        "min_value": int(rgb_u8.min()),
+        "max_value": int(rgb_u8.max()),
+        "clip255_frac": float((rgb_u8 == 255).any(-1).mean()),
+        "blue_minus_red": float((b - r).mean()),
+        "jpeg_block_ratio": _block_ratio(luma),
         "dhash": f"{_dhash(luma * 255):016x}",
         "pixel_sha1": hashlib.sha1(rgb_u8.tobytes()).hexdigest()[:16],
     }

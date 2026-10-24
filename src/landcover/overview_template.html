@@ -77,30 +77,80 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover { background: var(-
 .atlas .cell { text-align: center; font-size: 11px; color: var(--text-2); }
 .legend-inline span { margin-right: 10px; }
 .pill { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--surface-2); font-size: 11px; }
+
+/* views & research */
+nav.views { display: inline-flex; gap: 4px; background: var(--surface-2); padding: 3px; border-radius: 9px; }
+nav.views button { border: 0; background: transparent; color: var(--text-2); padding: 6px 14px; border-radius: 7px; cursor: pointer; font: inherit; font-weight: 600; }
+nav.views button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.view { display: none; } .view.on { display: block; }
+body:not(.v-data) #dataBar, body:not(.v-data) #drawer { display: none; }
+body.v-data #resBar { display: none; }
+.layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 18px; }
+.toc { position: sticky; top: 150px; align-self: start; font-size: 13px; max-height: calc(100vh - 170px); overflow: auto; }
+.toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--text-2); text-decoration: none; }
+.toc a:hover, .toc a.on { background: var(--surface-2); color: var(--text); }
+.toc .sub { padding-left: 18px; font-size: 12px; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .toc { position: static; max-height: none; display: flex; flex-wrap: wrap; gap: 4px; } }
+a { color: var(--accent); }
+.chapter { margin-bottom: 28px; scroll-margin-top: 150px; }
+.chapter > h2 { font-size: 20px; margin: 8px 0 4px; }
+.lead { color: var(--text-2); margin: 0 0 10px; max-width: 900px; }
+ul.keys { margin: 6px 0 12px; padding-left: 20px; max-width: 980px; } ul.keys li { margin: 3px 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; }
+.rc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+.rc .fig { height: 120px; border-radius: 6px; background: var(--surface-2) center/contain no-repeat; border: 1px solid var(--border); cursor: zoom-in; }
+.rc h4 { margin: 0; font-size: 14px; line-height: 1.3; } .rc h4 a { color: var(--text); text-decoration: none; } .rc h4 a:hover { color: var(--accent); }
+.rc .sum { font-size: 13px; } .rc .why { font-size: 12.5px; color: var(--text-2); border-left: 3px solid var(--accent); padding-left: 7px; }
+.rc .links { display: flex; gap: 10px; font-size: 12px; flex-wrap: wrap; }
+.rc.top { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.bd { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); margin-right: 4px; }
+.bd.ok { background: rgba(12,163,12,.15); color: #0ca30c; } .bd.warn { background: rgba(250,178,25,.18); color: #b77d00; } .bd.bad { background: rgba(208,59,59,.15); color: var(--bad); }
+.bd.rank { background: var(--accent); color: #fff; }
+.dg { width: 100%; height: auto; max-width: 820px; display: block; margin: 6px 0; }
+.dg rect { fill: var(--surface-2); stroke: var(--border); } .dg rect.hl { stroke: var(--accent); stroke-width: 2; } .dg rect.bad { stroke: var(--bad); stroke-dasharray: 4 3; }
+.dg text { fill: var(--text); font: 12px system-ui, sans-serif; } .dg text.s { fill: var(--text-2); font-size: 10.5px; } .dg text.h { font-weight: 650; }
+.dg .ln { stroke: var(--text-2); stroke-width: 1.5; fill: none; } .dg .ah { fill: var(--text-2); }
+table.cmp td, table.cmp th { text-align: left !important; vertical-align: top; }
+#lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
+#lightbox.on { display: flex; } #lightbox img { max-width: 96vw; max-height: 92vh; background: #fff; border-radius: 8px; }
+
 @media (max-width: 640px) { main { padding: 8px 16px 220px; } #modal .big { width: 100%; } }
 </style>
 </head>
 <body>
 <header>
   <div class="row">
-    <h1>Kakapo · Land-cover dataset overview</h1>
+    <h1>Kakapo · Land-cover distillation</h1>
+    <nav class="views" id="views">
+      <button data-view="data">▦ Our data</button>
+      <button data-view="papers">❡ Papers</button>
+      <button data-view="resources">⬡ Models &amp; datasets</button>
+    </nav>
     <span class="muted" id="subtitle"></span>
     <span style="flex:1"></span>
     <button class="btn" id="themeBtn" title="Toggle light/dark">◐ Theme</button>
   </div>
-  <div class="row" style="margin-top:6px">
-    <span class="muted">Splits</span><span id="splitChips" class="row"></span>
-    <span class="muted" style="margin-left:10px">Classes</span><span id="classChips" class="row"></span>
-    <button class="btn" id="allClasses">all</button>
+  <div id="dataBar">
+    <div class="row" style="margin-top:6px">
+      <span class="muted">Splits</span><span id="splitChips" class="row"></span>
+      <span class="muted" style="margin-left:10px">Classes</span><span id="classChips" class="row"></span>
+      <button class="btn" id="allClasses">all</button>
+    </div>
+    <div class="muted" style="margin-top:2px">Click a chip to toggle it; <b>double-click</b> to isolate. Every view below follows these filters. Lasso / box-select or click marks to send images to the selection drawer.</div>
+    <nav class="tabs" id="tabs"></nav>
   </div>
-  <div class="muted" style="margin-top:2px">Click a chip to toggle it; <b>double-click</b> to isolate. Every view below follows these filters. Lasso / box-select or click marks to send images to the selection drawer.</div>
-  <nav class="tabs" id="tabs"></nav>
+  <div id="resBar" class="row" style="margin-top:6px">
+    <input id="resSearch" type="search" placeholder="Search titles, notes, licences…" style="flex:1;min-width:200px;max-width:420px">
+    <span id="resChips" class="row"></span>
+  </div>
 </header>
 
-<main>
+<main id="view-data" class="view">
+<div id="noData" class="card" style="display:none"></div>
 <!-- OVERVIEW -->
 <section class="tab" data-tab="Overview">
   <div class="kpis" id="kpis"></div>
+  <div class="card" style="margin-top:12px"><h2>Dataset specifics — what this data really is</h2><div id="specifics"></div></div>
   <div class="grid2" style="margin-top:12px">
     <div class="card"><h2>Images per class and split</h2><div class="muted">Click a bar segment to load those images into the selection.</div><div id="countPlot" class="plot"></div></div>
     <div class="card">
@@ -249,6 +299,8 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover { background: var(-
   </div>
 </section>
 </main>
+<main id="view-papers" class="view"><div class="layout"><aside id="papersToc" class="toc"></aside><div id="papersBody"></div></div></main>
+<main id="view-resources" class="view"><div class="layout"><aside id="resToc" class="toc"></aside><div id="resBody"></div></div></main>
 
 <div id="drawer" class="min">
   <div class="hd">
@@ -263,11 +315,14 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover { background: var(-
 </div>
 
 <div id="modal"><div class="box" id="modalBox"></div></div>
+<div id="lightbox"><img alt=""></div>
 
 <script>/*__PLOTLY__*/</script>
+<script>/*__RESEARCH_JS__*/</script>
 <script>
 "use strict";
 const D = /*__DATA__*/null;
+if (D) {
 const N = D.n, C = D.columns;
 const HAS_WEBGL = (() => { try { return !!document.createElement("canvas").getContext("webgl"); } catch (e) { return false; } })();
 const GL = HAS_WEBGL ? "scattergl" : "scatter";  // SVG fallback is slower; scatter caps keep it usable
@@ -291,6 +346,11 @@ const FEATS = {
   bright_frac: ["Bright fraction", "Share of pixels with luma > 0.9 (clouds, glare, saturated)."],
   mean_r: ["Mean R", "Mean red channel, 0–1."], mean_g: ["Mean G", "Mean green channel, 0–1."], mean_b: ["Mean B", "Mean blue channel, 0–1."],
   std_r: ["Std R", "Within-image std of red."], std_g: ["Std G", "Within-image std of green."], std_b: ["Std B", "Within-image std of blue."],
+  min_value: ["Min pixel value", "Darkest 0–255 value in any channel. Sentinel-2 L1C is top-of-atmosphere, so haze lifts the floor: real scenes rarely reach 0."],
+  max_value: ["Max pixel value", "Brightest 0–255 value. 255 = the 8-bit conversion clipped something."],
+  clip255_frac: ["Clipped-pixel fraction", "Share of pixels with any channel at 255 (saturated by the 8-bit stretch: clouds, roofs, bare soil)."],
+  blue_minus_red: ["Blue − red", "Mean B−R (0–1 units). Positive = bluish haze cast typical of top-of-atmosphere imagery; water also pushes it up."],
+  jpeg_block_ratio: ["JPEG block ratio", "Gradient on 8-px block boundaries ÷ elsewhere. ≈1 = no JPEG blocking; >1.1 = visible compression blocks."],
   file_kb: ["PNG size (KB)", "Compressed file size. PNG compresses smooth images well, so this is a cheap complexity proxy."],
   knn_agreement: ["kNN label agreement", "Fraction of 10 nearest labeled neighbours (ViT embedding, cosine) sharing this image's label. Low = ambiguous or possibly mislabeled. Test rows: none."],
   typicality: ["Typicality", "Cosine similarity of the image's ViT embedding to its own class's train centroid. High = prototypical. Test rows: none."],
@@ -360,13 +420,7 @@ const tabsEl = document.getElementById("tabs");
 for (const t of TABS) { const b = document.createElement("button"); b.textContent = t; b.onclick = () => showTab(t); tabsEl.append(b); }
 function changed() { renderChips(); for (const k in rendered) rendered[k] = false; RENDER[S.tab](); rendered[S.tab] = true; }
 
-/* ---------- theme ---------- */
-document.getElementById("themeBtn").onclick = () => {
-  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
-  try { localStorage.setItem("lc_theme", document.documentElement.dataset.theme); } catch (e) {}
-  changed();
-};
+window.__dataChanged = changed;
 
 /* ---------- selection drawer ---------- */
 function fillSelect(el, keys, val, extra = []) {
@@ -483,12 +537,13 @@ function renderOverview() {
     setSelection(v.filter(i => D.split[i] === s && D.label[i] === c), `${s} · ${c}`); });
 
   renderScore();
+  renderSpecifics();
   const train = D.split.map((s, i) => s === "train" ? i : -1).filter(i => i >= 0);
   const perClass = D.classes.map(c => train.filter(i => D.label[i] === c).length);
   document.getElementById("notes").innerHTML = `
     <div class="note"><b>Metric.</b> Accuracy is measured after fine-tuning <i>ImageNet ViT-B/16</i> with the fixed official hyper-parameters (5 epochs, AdamW lr 3e-5, wd 0.05, bs 32, cosine) <i>only</i> on the distilled images; checkpoint chosen by validation accuracy. Images are upsampled 64 → 256 → crop 224, so a 64×64 synthetic image is all the model sees.</div>
     <div class="note"><b>Balanced classes.</b> Train per class: ${perClass.join(", ")} (min ${Math.min(...perClass)}, max ${Math.max(...perClass)}).</div>
-    <div class="note"><b>Format quirks.</b> <code>sample_submission.csv</code> header is <code>filename,class</code> while the Evaluation page and the official baseline write <code>filename,label</code>; its sentinel row says <code>__num_train_images__,10000</code>. <code>test.csv</code> has an empty second column. Filenames are SHA-256 hex <code>.png</code>, not <code>train_00001.png</code> as the data page says.</div>
+    <div class="note"><b>Format quirks.</b> <code>sample_submission.csv</code> header says <code>filename,class</code>, but the host confirmed on the forum that submissions use <code>filename,label</code> plus the sentinel row (4,052 rows); its sentinel says <code>__num_train_images__,10000</code>. <code>test.csv</code> has an empty second column. Filenames are SHA-256 hex <code>.png</code>, not <code>train_00001.png</code> as the data page says.</div>
     <div class="note"><b>Test images are shown for distribution-shift checks only.</b> The rules forbid using test labels or spatial features in the distillation process — nothing derived from the test rows here should feed the pipeline.</div>
     <div class="muted">Data root: ${D.data_root}. ViT embedding PCA: first 10 components explain ${D.pca_var.map(x => (x * 100).toFixed(1) + "%").join(", ")} of variance.</div>`;
 }
@@ -509,6 +564,71 @@ function renderScore() {
 }
 document.getElementById("nSlider").oninput = renderScore;
 document.getElementById("accIn").oninput = renderScore;
+
+
+/* ---------- dataset specifics ---------- */
+const EUROSAT_NAMES = ["AnnualCrop", "Forest", "HerbaceousVegetation", "Highway", "Industrial", "Pasture", "PermanentCrop", "Residential", "River", "SeaLake"];
+const EUROSAT_TOTAL = [3000, 3000, 3000, 2500, 2500, 2000, 2500, 3000, 2500, 3000];
+function quantile(a, q) { const b = a.filter(v => v != null).sort((x, y) => x - y); return b[Math.floor(q * (b.length - 1))]; }
+function renderSpecifics() {
+  const cnt = (sp, c) => D.split.reduce((n, s, i) => n + (s === sp && D.label[i] === c), 0);
+  const rows = D.classes.map((c, k) => {
+    const tr = cnt("train", c), va = cnt("validation", c), tot = EUROSAT_TOTAL[k], agg = D.aggregates.find(a => a.split === "train" && a.label === c);
+    return `<tr><td><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${classColor(c)}"></span> ${c}</td>
+      <td style="text-align:left">${agg ? `<img src="${agg.mean_img}" style="width:22px;vertical-align:middle;border-radius:3px"> ` : ""}<b>${EUROSAT_NAMES[k]}</b></td>
+      <td>${tr}</td><td>${va}</td><td class="muted">${tot - tr - va}</td><td>${tot}</td><td>${(100 * tr / tot).toFixed(0)}/${(100 * va / tot).toFixed(0)}/${(100 * (tot - tr - va) / tot).toFixed(0)}</td></tr>`;
+  }).join("");
+  const C_ = D.columns, n = D.n;
+  const share = f => (100 * C_[f].filter(Boolean).length / n);
+  const minV = C_.min_value, maxV = C_.max_value;
+  const zeroShare = 100 * minV.filter(v => v === 0).length / n, clipShare = 100 * maxV.filter(v => v === 255).length / n;
+  const heavyClip = 100 * C_.clip255_frac.filter(v => v > 0.1).length / n;
+  const mr = mean(C_.mean_r) * 255, mg = mean(C_.mean_g) * 255, mb = mean(C_.mean_b) * 255;
+  const steps = [1, 10, 20, 32, 50, 100, 320, 1000].map(k => `<tr><td>${k}</td><td>${5 * Math.ceil(k / 32)}</td><td>${(1 - Math.log(k) / Math.log(18900)).toFixed(3)}</td><td>${(0.5 * (1 - Math.log(k) / Math.log(18900))).toFixed(3)}</td></tr>`).join("");
+  document.getElementById("specifics").innerHTML = `
+  <div class="grid2">
+    <div>
+      <h3>1 · It is EuroSAT-RGB (class names inferred)</h3>
+      <div class="muted">Per-class totals train+val+test = 3000/3000/3000/2500/2500/2000/2500/3000/2500/3000 = 27,000 — identical to EuroSAT-RGB (counts confirmed from the HF dataset-server statistics of <a href="https://huggingface.co/datasets/timm/eurosat-rgb" target="_blank">timm/eurosat-rgb</a>), 64×64 RGB, 10 classes. Anonymised labels follow EuroSAT's alphabetical order. <b>Names below are an inference</b> (counts + mean images + visual check), not given by the organisers.</div>
+      <table class="t" style="margin-top:6px"><tr><th>label</th><th style="text-align:left">likely EuroSAT class</th><th>train</th><th>val</th><th>test*</th><th>EuroSAT</th><th>% split</th></tr>${rows}</table>
+      <div class="muted">*test = EuroSAT total − train − val (inferred). The split is an exact <b>70 / 15 / 15 stratified</b> split per class — so the test class mix is known: 450/450/450/375/375/300/375/450/375/450. The standard EuroSAT benchmark split (16,200/5,400/5,400) is different.</div>
+      <div class="note"><b>Leakage rule.</b> Public EuroSAT copies (EuroSAT-MS/SAR, GEO-Bench m-eurosat, Copernicus-Bench, HF repacks, any "*-eurosat" fine-tuned checkpoint) contain our test labels. Never match against them or train on them. See <a href="#" data-goto="resources:leak">Leakage watch-list</a>.</div>
+    </div>
+    <div>
+      <h3>2 · Sensor &amp; processing (from the EuroSAT paper / README)</h3>
+      <table class="t">
+        <tr><td>Sensor</td><td style="text-align:left">Sentinel-2A only (S2B not used), 2015–2017, all seasons, low cloud</td></tr>
+        <tr><td>Level</td><td style="text-align:left"><b>L1C top-of-atmosphere</b> (inferred: MS version has B10, AWS held only L1C then)</td></tr>
+        <tr><td>Bands</td><td style="text-align:left">R,G,B = B04, B03, B02 — all native 10 m</td></tr>
+        <tr><td>GSD / footprint</td><td style="text-align:left">10 m/px · 64 px = <b>640 m × 640 m</b></td></tr>
+        <tr><td>8-bit recipe</td><td style="text-align:left"><code>gdal -scale 0 2750 1 255</code>: DN 0–2750 (reflectance 0–0.275) → 1–255, above saturates; then JPEG quality 100 (README calls it "one option")</td></tr>
+        <tr><td>Geography / labels</td><td style="text-align:left">34 European countries, Urban Atlas cities; labels from Urban Atlas + manual check; patches visually "pure"</td></tr>
+        <tr><td>Our files</td><td style="text-align:left">PNG (re-encoded), no metadata, SHA-256 hash filenames, mode RGB</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:10px">
+    <div>
+      <h3>3 · Measured encoding signature (all ${n.toLocaleString()} images)</h3>
+      <table class="t">
+        <tr><td>Haze floor: median darkest value</td><td><b>${quantile(minV, 0.5)}</b> (IQR ${quantile(minV, 0.25)}–${quantile(minV, 0.75)}); only ${zeroShare.toFixed(2)}% of images reach 0</td></tr>
+        <tr><td>Clipping: images touching 255</td><td><b>${clipShare.toFixed(1)}%</b>; ${heavyClip.toFixed(1)}% have &gt;10% clipped pixels (max ${(100 * Math.max(...C_.clip255_frac)).toFixed(0)}%)</td></tr>
+        <tr><td>Mean colour R / G / B</td><td>${mr.toFixed(0)} / ${mg.toFixed(0)} / ${mb.toFixed(0)} — blue &gt; red: TOA haze cast (median B−R ${(255 * quantile(C_.blue_minus_red, 0.5)).toFixed(0)} levels)</td></tr>
+        <tr><td>JPEG 8×8 blocking</td><td>median ratio ${quantile(C_.jpeg_block_ratio, 0.5).toFixed(2)} (≈1 = none) — consistent with quality-100 JPEG</td></tr>
+        <tr><td>Near-duplicates (ViT cos ≥ ${D.near_dup_cosine})</td><td>${D.near_pairs.length.toLocaleString()} pairs, ${(100 * D.near_pairs.filter(([i]) => D.label[i] === "class_09").length / Math.max(1, D.near_pairs.length)).toFixed(0)}% inside class_09 (SeaLake: homogeneous water), 0 label conflicts, 0 exact duplicates</td></tr>
+      </table>
+      <div class="muted" style="margin-top:4px"><b>Why it matters (hypothesis):</b> synthetic or external images that lack the haze floor, the blue cast or the 255-clipping look different from test images to the ViT. Explore these columns in <i>Distributions</i> (features "Min pixel value", "Clipped-pixel fraction", "Blue − red").</div>
+    </div>
+    <div>
+      <h3>4 · What the evaluator does with an image</h3>
+      ${window.SVG_EVAL}
+      <table class="t" style="margin-top:6px"><tr><th>n images</th><th>optimizer steps (5 ep × ⌈n/32⌉)</th><th>efficiency</th><th>score from efficiency</th></tr>${steps}</table>
+      <div class="muted">ViT-B/16 at 224 px sees 14×14 patches; each patch covers ≈4.6×4.6 original pixels (≈46 m). Below 32 images the run makes only <b>5 optimizer steps</b> at lr ≤ 3e-5; the best epoch is chosen on the real validation set.</div>
+    </div>
+  </div>`;
+  document.querySelectorAll("#specifics [data-goto]").forEach(a => a.onclick = e => { e.preventDefault(); window.__goto?.(a.dataset.goto); });
+}
+
 
 /* ---------- DISTRIBUTIONS ---------- */
 const distFeat = document.getElementById("distFeat");
@@ -785,10 +905,11 @@ function renderNear() {
 }
 
 const RENDER = { "Overview": renderOverview, "Distributions": renderDist, "Relationships": renderRel, "Embedding": renderEmb, "Class atlas": renderAtlas, "Browser": renderBrowser, "Duplicates": renderDups };
-try { const th = localStorage.getItem("lc_theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
 renderChips();
 let startTab = new URLSearchParams(location.search).get("tab"); if (!startTab) try { startTab = localStorage.getItem("lc_tab"); } catch (e) {}
 showTab(TABS.includes(startTab) ? startTab : "Overview");
+window.__dataShowTab = showTab;
+}
 </script>
 </body>
 </html>

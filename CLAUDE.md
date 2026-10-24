@@ -30,10 +30,15 @@ score = 0.5·test accuracy + 0.5·(1 − ln n_train / ln 18900).
 - Distillation may use `train/` (and optionally `validation/`) only. **Never use test images/features** in the
   distillation pipeline; the EDA page shows test only for shift checks.
 - Submission = test predictions + a sentinel row `__num_train_images__,<n>`; 4,052 rows incl. header.
-  Header: docs/baseline say `filename,label`, `sample_submission.csv` says `filename,class` — unresolved.
+  Header is `filename,label` (host-confirmed on the forum; `sample_submission.csv` wrongly says `filename,class`).
+- Host forum rulings: real training images (as-is or optimised) are allowed; **composites/grids of several
+  training images are not**; 64×64 PNG preferred; re-check runs baseline.py with seed 42.
+- The data is **EuroSAT-RGB** (exact per-class counts). Never use public EuroSAT copies or EuroSAT-fine-tuned
+  checkpoints — they contain our test labels. Watch-list in the "Models & datasets" view.
 
 ## Layout
-- `src/landcover/` — library code (`metadata.py`: per-image stats, ViT embeddings, neighbours).
+- `src/landcover/` — library code (`metadata.py`: per-image stats, ViT embeddings, neighbours), page template,
+  `research_view.js` + `research_catalogue.json` (papers / models / datasets content).
 - `scripts/` — entry points (`setup_data.sh`, `build_dataset_overview.py`).
 - `third_party/challenge_2026_public/` — official baseline (read-only).
 - `outputs/` — generated artefacts, git-ignored; caches live under `outputs/*/cache`.

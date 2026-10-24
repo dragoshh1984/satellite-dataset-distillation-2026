@@ -30,6 +30,8 @@ from landcover.metadata import (  # noqa: E402
 DEFAULT_DATA = Path(os.environ.get(
     "LANDCOVER_DATA", "/kaggle/input/competitions/data-centric-land-cover-classification-challenge-26"))
 TEMPLATE = REPO / "src" / "landcover" / "overview_template.html"
+RESEARCH_JS = REPO / "src" / "landcover" / "research_view.js"
+RESEARCH_CATALOGUE = REPO / "src" / "landcover" / "research_catalogue.json"
 N_NEIGHBOURS = 12
 NEAR_DUP_COSINE = 0.97
 
@@ -153,13 +155,37 @@ def build_payload(paths: DatasetPaths, manifest: pd.DataFrame, table: pd.DataFra
     }
 
 
+def script_json(obj) -> str:
+    """JSON safe to inline inside <script> (no premature </script>)."""
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+
+
+def render_page(payload: dict | None, plotly_js: str) -> str:
+    catalogue = json.loads(RESEARCH_CATALOGUE.read_text())
+    research_js = RESEARCH_JS.read_text().replace("/*__RESEARCH__*/null", script_json(catalogue))
+    html = (TEMPLATE.read_text()
+            .replace("/*__PLOTLY__*/", plotly_js)
+            .replace("/*__RESEARCH_JS__*/", research_js))
+    if payload is not None:
+        html = html.replace("/*__DATA__*/null", script_json(payload))
+    return html
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument("--out", type=Path, default=REPO / "outputs" / "dataset_overview")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--recompute", action="store_true")
+    parser.add_argument("--research-only", type=Path, nargs="?", const=REPO / "docs" / "research.html", default=None,
+                        help="Write only the Papers + Models & datasets views (no data needed) to this path, default docs/research.html")
     args = parser.parse_args()
+
+    if args.research_only is not None:
+        html = render_page(None, plotly_js="")
+        args.research_only.write_text(html)
+        print(f"Wrote {args.research_only} ({len(html) / 1e6:.2f} MB)")
+        return
 
     paths = DatasetPaths(args.data)
     manifest = load_manifest(paths)
@@ -170,9 +196,7 @@ def main() -> None:
 
     import plotly  # only used to inline its bundled JS so the page works offline
     plotly_js = (Path(plotly.__file__).parent / "package_data" / "plotly.min.js").read_text()
-    html = (TEMPLATE.read_text()
-            .replace("/*__PLOTLY__*/", plotly_js)
-            .replace("/*__DATA__*/null", json.dumps(payload, separators=(",", ":"))))
+    html = render_page(payload, plotly_js)
     args.out.mkdir(parents=True, exist_ok=True)
     link = args.out / "img"
     if link.is_symlink() or link.exists():
