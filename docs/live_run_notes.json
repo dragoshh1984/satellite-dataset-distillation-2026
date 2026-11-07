@@ -1,0 +1,77 @@
+{
+ "gvardiol_v3": {
+  "what": "Real start, full recipe: 20 real images (bellingham_v4 selection) distilled 1000 steps against a pool of 16 random heads, 2 parallel inner trainings per step.",
+  "result": "ViT 59.16 · panel 54.48. The 1000-step real control.",
+  "verdict": "control"
+ },
+ "gvardiol_v11": {
+  "what": "Noise start, same recipe as gvardiol_v3: 20 Gaussian-noise images instead of real ones, 1000 steps.",
+  "result": "ViT 55.27 · panel 50.91 → −3.9 / −3.6 vs the real start. This is the gap label-free starts must close.",
+  "verdict": "control"
+ },
+ "hpool16k2__cont-real20__it200": {
+  "what": "Plateau probe 1: take gvardiol_v3's finished images and train 200 more steps with the learning rate reset to 0.01 (no noise, no kick).",
+  "result": "ViT 52.36 · panel 47.38 → −6.8 / −7.1 vs the untouched set. The restart throws a converged set out of its basin; 200 steps do not bring it back.",
+  "verdict": "lost"
+ },
+ "hpool16k2__cont-real20__it200-sgld005": {
+  "what": "Plateau probe 2: probe 1 + Langevin noise N(0, σ²) on the pixels after every step (σ = 0.005, shrinking with the lr).",
+  "result": "ViT 49.92 · panel 43.70 → −2.4 / −3.7 vs probe 1. Noise on top of the restart adds damage.",
+  "verdict": "lost"
+ },
+ "hpool16k2__cont-real20__it200-kick08": {
+  "what": "Plateau probe 3: probe 1 + one large random kick N(0, 0.08²) on the pixels at step 0, then re-optimise.",
+  "result": "ViT 50.95 · panel 48.30 → −1.4 / +0.9 vs probe 1 (within noise); −8.2 / −6.2 vs the untouched set.",
+  "verdict": "lost"
+ },
+ "hpool16k2__real20__it500": {
+  "what": "500-step real control: gvardiol_v3's recipe and start, cut to 500 steps (lr schedule completes at 500). All __it500 runs are judged against this.",
+  "result": "ViT 55.58 · panel 52.34 (−3.6 / −2.1 vs the 1000-step run).",
+  "verdict": "control"
+ },
+ "hpool16k2__real20__it500-sgld005": {
+  "what": "Langevin from the start (your idea): the 500-step control + noise N(0, σ²) on the pixels after every step, σ = 0.005·√(lr/0.01). Keeps the images moving so the pattern cannot lock in.",
+  "result": "ViT 54.98 · panel 50.40 → −0.6 / −1.9 vs control. About neutral on ViT, slightly worse on the panel (mostly ResNet-50).",
+  "verdict": "no gain"
+ },
+ "hpool16k2__real20__it500-wr4": {
+  "what": "Warm restarts: the 500-step control with the lr jumping back to 0.01 every 125 steps (4 cycles), to shake the images out of their basin.",
+  "result": "ViT 49.05 · panel 43.30 → −6.5 / −9.0 vs control. Each restart costs more as the images settle (≈ −2, −2, −6); the last cycle cannot recover.",
+  "verdict": "lost"
+ },
+ "hpool16k2__real20__it500-wr4-kick08": {
+  "what": "Basin hopping: the warm-restart run + a random kick N(0, 0.08²) on the pixels at every restart (steps 0, 125, 250, 375).",
+  "result": "ViT 49.09 · panel 40.27 → −6.5 / −12.1 vs control. Same ViT as restarts alone (49.05) but 3 worse on the panel (ConvNeXt 48.0 vs 55.0): the kicks hurt transfer to other architectures most.",
+  "verdict": "lost"
+ },
+ "hpool16k2__real20__it500-lowres32": {
+  "what": "Low-frequency images: the optimiser may only change a 32×32 correction that is upsampled onto each start image, so it cannot lock into fine textures. Kept on the real start (moved to the end): from a noise start the 32×32 residual could never remove the fine-grained noise.",
+  "result": "Pending.",
+  "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20-iseed1": {
+  "what": "Noise control with a different random init: Gaussian noise drawn with seed 1 (gaussian_n20_s1), 1000 steps, otherwise identical to gvardiol_v11. Together with seeds 0 (gvardiol_v11) and 2 this measures how much the random init alone moves the score.",
+  "result": "Pending.",
+  "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20-iseed2": {
+  "what": "Noise control with a different random init: Gaussian noise drawn with seed 2 (gaussian_n20_s2), 1000 steps, otherwise identical to gvardiol_v11. Together with seeds 0 (gvardiol_v11) and 1 this measures how much the random init alone moves the score.",
+  "result": "Pending.",
+  "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20__pyr": {
+  "what": "Patch-level updates via a multi-scale pyramid: image = start + upsampled grids at 4×4, 8×8, 16×16, 32×32, 64×64, all learned. A coarse cell gets the summed gradient of its whole patch, so one Adam step moves a 16×16 patch coherently. Noise start (seed 0), 1000 steps, vs gvardiol_v11. Smoke: 87 % of the change is patch-coherent vs 33 % for pixels; steps are ~2.7× larger (5 levels).",
+  "result": "Pending.",
+  "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20__gblur2": {
+  "what": "Smoothed gradient: same pixels as the control, but the image gradient is Gaussian-blurred (σ = 2 px) before every Adam step, so neighbouring pixels move together. Same parameters and step size as gvardiol_v11. Smoke: 80 % patch-coherent change.",
+  "result": "Pending.",
+  "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20__dct16-lr4x": {
+  "what": "Frequency parametrisation (FReD-style): Adam on the lowest 16×16 orthonormal DCT coefficients per channel, the rest stay at the start image. lr 0.04 (4×) so the step size per image matches pixels (√(64²/16²) = 4). Smoke: 84 % patch-coherent change.",
+  "result": "Pending.",
+  "verdict": "pending"
+ }
+}

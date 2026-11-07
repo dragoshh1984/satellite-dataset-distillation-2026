@@ -68,7 +68,18 @@ const PAPER_CHAPTERS = [
       <li><b>Select</b> — cheapest, real images, strongest at tiny n with hard labels.</li>
       <li><b>Match</b> — optimise pixels so the model's gradients / features / weight trajectory match real data. Needs a differentiable copy of the evaluator.</li>
       <li><b>Generate</b> — sample from a diffusion model, guided toward prototypes, then select. Realistic, but satellite generators have a domain gap.</li>
-    </ul>` },
+    </ul>
+    <h3>Bare minimum — one recent paper per family</h3>
+    <table class="t cmp" style="max-width:900px;margin-bottom:12px">
+      <tr><th>family</th><th>read</th><th>instead of (older, its idea is re-explained)</th></tr>
+      <tr><td>The original</td><td><a href="https://arxiv.org/abs/1811.10959" target="_blank">Dataset Distillation</a> (2018) — method section only</td><td>—</td></tr>
+      <tr><td>Select</td><td><a href="https://arxiv.org/abs/2202.02794" target="_blank">TypiClust</a> (2022)</td><td>k-Center, Herding</td></tr>
+      <tr><td>Match · gradients</td><td><a href="https://arxiv.org/abs/2511.16674" target="_blank">Linear Gradient Matching</a> (2025)</td><td>DC (2021)</td></tr>
+      <tr><td>Match · distributions</td><td><a href="https://arxiv.org/abs/2502.20653" target="_blank">NCFM</a> (2025)</td><td>DM (2023)</td></tr>
+      <tr><td>Match · trajectories</td><td><a href="https://arxiv.org/abs/2310.05773" target="_blank">DATM</a> (2024)</td><td>MTT (2022) — look at its Fig. 1 only</td></tr>
+      <tr><td>Generate</td><td><a href="https://arxiv.org/abs/2601.15829" target="_blank">DPD</a> (2026, remote sensing)</td><td>D4M, Minimax</td></tr>
+      <tr><td>Soft-label / decoupled</td><td><a href="https://arxiv.org/abs/2604.18811" target="_blank">Hard Truths about Soft Labels</a> (2026)</td><td>SRe2L, RDED — why their gains don't apply to us</td></tr>
+    </table>` },
   { id: "tiny", title: "3 · What actually wins at tiny n with hard labels", lead: "Our regime: hard labels, a pretrained ViT, n ≈ 10–100. The evidence points one way:", body: () => `
     <ul class="keys">
       <li><b>Coresets are the bar to beat.</b> With hard labels only RDED beats random on ImageNet-1K, and strong coresets beat RDED (<i>Hard Truths</i>, CVPR'26 oral).</li>
@@ -114,7 +125,7 @@ const RES_CHAPTERS = [
 
 /* ---------- filters ---------- */
 const F = { q: "", chips: new Set() };
-const PAPER_CHIPS = ["must-read", "coreset", "pretrained", "diffusion", "critique", "remote-sensing", "organizers", "survey"];
+const PAPER_CHIPS = ["minimum", "must-read", "coreset", "pretrained", "diffusion", "critique", "remote-sensing", "organizers", "survey"];
 const RES_CHIPS = ["top pick", "RGB native", "EuroSAT-clean", "low effort", "Sentinel-2"];
 function matches(text, tags) {
   if (F.q && !text.toLowerCase().includes(F.q)) return false;
@@ -141,9 +152,9 @@ const effBadge = e => e ? badge(`effort: ${e}`, e === "low" ? "ok" : e === "high
 
 function paperCard(p) {
   const conflict = p.tags.includes("rule-conflict");
-  return `<div class="rc ${p.tags.includes("must-read") ? "top" : ""}">${figHtml(p.fig)}
+  return `<div class="rc ${p.tags.includes("must-read") || p.tags.includes("minimum") ? "top" : ""}">${figHtml(p.fig)}
     <h4>${link(p.paper, esc(p.title))}</h4>
-    <div>${badge(p.venue)}${p.tags.filter(t => t !== "rule-conflict").map(t => badge(t, t === "must-read" ? "rank" : "")).join("")}${conflict ? badge("rule conflict", "bad") : ""}</div>
+    <div>${badge(p.venue)}${p.tags.filter(t => t !== "rule-conflict").map(t => badge(t, t === "must-read" || t === "minimum" ? "rank" : "")).join("")}${conflict ? badge("rule conflict", "bad") : ""}</div>
     <div class="sum">${esc(p.sum)}</div><div class="why">${esc(p.why)}</div>
     <div class="links">${link(p.paper, "paper")}${link(p.code, "code")}</div></div>`;
 }
@@ -324,6 +335,18 @@ async function renderIdeas() {
   });
 }
 
+/* ---------- explainers: thumbnails link to docs/*.html ---------- */
+function renderExplainers() {
+  renderFilterChips([]);
+  const base = R.explainer_base ?? "";
+  const xs = (R.explainers || []).filter(x => matches(`${x.title} ${x.desc}`, []));
+  document.getElementById("explainersBody").innerHTML = `<h2>Explainers</h2>
+    <p class="lead">Short concept pages. Click a preview to open it in a new tab.</p>
+    <div class="xcards">${xs.map(x => `<a class="xcard" href="${esc(base + x.file)}" target="_blank" rel="noopener">
+      <img loading="lazy" src="${esc(base + "thumbs/" + x.file.replace(/\.html$/, ".png"))}" alt="" onerror="this.style.visibility='hidden'">
+      <div><b>${esc(x.title)}</b><span>${esc(x.desc)}</span></div></a>`).join("")}</div>`;
+}
+
 /* ---------- EuroSAT notes (short on purpose) ---------- */
 const PAPER = "https://arxiv.org/abs/1709.00029", THESIS = "https://theses.liacs.nl/pdf/2025-2026-ChenHHao.pdf";
 const EUROSAT_NOTES = [
@@ -368,7 +391,7 @@ function renderEurosat() {
     <div class="grid3">${EUROSAT_NOTES.map(([h, xs]) => `<div class="card"><h3 style="margin-top:0">${h}</h3><ul class="keys">${
       xs.filter(([t]) => matches(t, [])).map(([t, u]) => `<li>${esc(t)}${u ? ` <a href="${u}" target="_blank" rel="noopener" title="source">↗</a>` : ""}</li>`).join("")}</ul></div>`).join("")}</div>`;
 }
-function rerender() { if (VIEW === "papers") renderPapers(); else if (VIEW === "resources") renderResources(); else if (VIEW === "ideas") renderIdeas(); else if (VIEW === "eurosat") renderEurosat(); }
+function rerender() { if (VIEW === "papers") renderPapers(); else if (VIEW === "resources") renderResources(); else if (VIEW === "ideas") renderIdeas(); else if (VIEW === "eurosat") renderEurosat(); else if (VIEW === "explainers") renderExplainers(); }
 function setView(v, anchor) {
   VIEW = v;
   document.body.classList.remove("v-data", "v-papers", "v-resources"); document.body.classList.add(`v-${v}`);
@@ -377,7 +400,9 @@ function setView(v, anchor) {
   try { localStorage.setItem("lc_view", v); } catch (e) {}
   if (history.replaceState) history.replaceState(null, "", `#${v}`);
   F.chips.clear();
-  if (v === "data") {
+  if (v === "live") {  // separate page rebuilt by scripts/build_live_page.py; reload on every visit
+    document.getElementById("liveFrame").src = `live/index.html?t=${Date.now()}`;
+  } else if (v === "data") {
     const has = typeof D !== "undefined" && D;
     document.getElementById("noData").style.display = has ? "none" : "block";
     if (!has) {
@@ -410,7 +435,7 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("lightbox").onclick = () => document.getElementById("lightbox").classList.remove("on");
   const hasData = typeof D !== "undefined" && D;
   let start = location.hash.slice(1);
-  if (!["data", "eurosat", "papers", "resources", "ideas"].includes(start)) { try { start = localStorage.getItem("lc_view"); } catch (e) {} }
-  if (!["data", "eurosat", "papers", "resources", "ideas"].includes(start)) start = hasData ? "data" : "papers";
+  if (!["data", "eurosat", "papers", "resources", "ideas", "explainers"].includes(start)) { try { start = localStorage.getItem("lc_view"); } catch (e) {} }
+  if (!["data", "eurosat", "papers", "resources", "ideas", "explainers"].includes(start)) start = hasData ? "data" : "papers";
   setView(start);
 });

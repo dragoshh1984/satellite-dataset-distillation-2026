@@ -110,6 +110,11 @@ ul.keys { margin: 6px 0 12px; padding-left: 20px; max-width: 980px; } ul.keys li
 .dg rect { fill: var(--surface-2); stroke: var(--border); } .dg rect.hl { stroke: var(--accent); stroke-width: 2; } .dg rect.bad { stroke: var(--bad); stroke-dasharray: 4 3; }
 .dg text { fill: var(--text); font: 12px system-ui, sans-serif; } .dg text.s { fill: var(--text-2); font-size: 10.5px; } .dg text.h { font-weight: 650; }
 .dg .ln { stroke: var(--text-2); stroke-width: 1.5; fill: none; } .dg .ah { fill: var(--text-2); }
+.xcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.xcard { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; text-decoration: none; color: var(--text); transition: transform .12s, border-color .12s; }
+.xcard:hover { transform: translateY(-2px); border-color: var(--accent); }
+.xcard img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; object-position: top; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.xcard div { padding: 8px 10px; } .xcard b { display: block; } .xcard span { font-size: 13px; color: var(--text-2); }
 .idea td{vertical-align:top} .idea select.bd{border:0;font:inherit;font-size:12px;cursor:pointer} .ideaTxt{outline:none;cursor:text} .ideaTxt:focus{background:var(--surface-2)} .idea td:first-child,.idea td:last-child{white-space:nowrap;color:var(--text-2)}
 table.cmp td, table.cmp th { text-align: left !important; vertical-align: top; }
 #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
@@ -128,6 +133,8 @@ table.cmp td, table.cmp th { text-align: left !important; vertical-align: top; }
       <button data-view="papers">❡ Papers</button>
       <button data-view="resources">⬡ Models &amp; datasets</button>
       <button data-view="ideas">✎ Ideas</button>
+      <button data-view="explainers">❏ Explainers</button>
+      <button data-view="live">● Live</button>
     </nav>
     <span class="muted" id="subtitle"></span>
     <span style="flex:1"></span>
@@ -304,6 +311,8 @@ table.cmp td, table.cmp th { text-align: left !important; vertical-align: top; }
 </main>
 <main id="view-papers" class="view"><div class="layout"><aside id="papersToc" class="toc"></aside><div id="papersBody"></div></div></main>
 <main id="view-eurosat" class="view"><div id="eurosatBody" style="max-width:1200px"></div></main>
+<main id="view-explainers" class="view"><div id="explainersBody"></div></main>
+<main id="view-live" class="view"><iframe id="liveFrame" title="Live runs" style="width:100%;height:calc(100vh - 90px);border:0" loading="lazy"></iframe></main>
 <main id="view-ideas" class="view"><div id="ideasBody" style="max-width:1000px"></div></main>
 <main id="view-resources" class="view"><div class="layout"><aside id="resToc" class="toc"></aside><div id="resBody"></div></div></main>
 

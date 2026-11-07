@@ -161,8 +161,17 @@ def script_json(obj) -> str:
     return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
 
 
-def render_page(payload: dict | None, plotly_js: str) -> str:
+def ensure_symlink(link: Path, target: Path) -> None:
+    if link.is_symlink() or link.exists():
+        if link.resolve() != target.resolve():
+            raise RuntimeError(f"{link} exists and points elsewhere; remove it first")
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def render_page(payload: dict | None, plotly_js: str, explainer_base: str) -> str:
     catalogue = json.loads(RESEARCH_CATALOGUE.read_text())
+    catalogue["explainer_base"] = explainer_base  # relative path from the page to docs/
     catalogue["ideas"] = json.loads(IDEAS.read_text())  # snapshot; live edits go through scripts/serve_overview.py
     research_js = RESEARCH_JS.read_text().replace("/*__RESEARCH__*/null", script_json(catalogue))
     html = (TEMPLATE.read_text()
@@ -184,7 +193,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.research_only is not None:
-        html = render_page(None, plotly_js="")
+        html = render_page(None, plotly_js="", explainer_base="")
         args.research_only.write_text(html)
         print(f"Wrote {args.research_only} ({len(html) / 1e6:.2f} MB)")
         return
@@ -198,14 +207,10 @@ def main() -> None:
 
     import plotly  # only used to inline its bundled JS so the page works offline
     plotly_js = (Path(plotly.__file__).parent / "package_data" / "plotly.min.js").read_text()
-    html = render_page(payload, plotly_js)
+    html = render_page(payload, plotly_js, explainer_base="docs/")
     args.out.mkdir(parents=True, exist_ok=True)
-    link = args.out / "img"
-    if link.is_symlink() or link.exists():
-        if link.resolve() != args.data.resolve():
-            raise RuntimeError(f"{link} exists and points elsewhere; remove it first")
-    else:
-        link.symlink_to(args.data.resolve(), target_is_directory=True)
+    ensure_symlink(args.out / "img", args.data.resolve())
+    ensure_symlink(args.out / "docs", REPO / "docs")  # explainer pages + thumbnails
     (args.out / "index.html").write_text(html)
     print(f"Wrote {args.out / 'index.html'} ({len(html) / 1e6:.1f} MB)")
 

@@ -1,0 +1,943 @@
+"""Distil the training set with Dataset Distillation (Wang et al. 2018), then score it with baseline.py.
+
+Writes to --out: config.json, log.jsonl (per outer step), images/ + labels.csv (the candidate set,
+refreshed every --save-every steps), eval/ (official baseline run on the final images).
+See src/landcover/dd2018.py for the method and its mapping onto the evaluator.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+import torch.nn.functional as F
+from PIL import Image
+from torch.func import functional_call
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from landcover import dd2018, selection, sigreg, trajectory  # noqa: E402
+from landcover.evalset import data_root, evaluate_candidate  # noqa: E402
+
+
+def load_split(root: Path, split: str, classes: list[str]) -> tuple[torch.Tensor, torch.Tensor, list[str]]:
+    df = pd.read_csv(root / f"{split}.csv", dtype=str)
+    images = np.stack([np.asarray(Image.open(root / split / f).convert("RGB")) for f in df["filename"]])
+    if images.shape[1:] != (64, 64, 3):
+        raise ValueError(f"unexpected image shape {images.shape}")
+    labels = torch.tensor([classes.index(c) for c in df["label"]])
+    return torch.from_numpy(images).permute(0, 3, 1, 2).contiguous(), labels, list(df["filename"])
+
+
+def init_images(args, train_u8, train_y, num_classes: int, gen: torch.Generator, emb=None) -> torch.Tensor:
+    labels = torch.arange(num_classes).repeat_interleave(args.ipc)
+    if args.init == "noise":  # paper: N(0, 1) in normalised input space
+        z = torch.randn(len(labels), 3, 64, 64, generator=gen)
+        return (dd2018.MEAN + dd2018.STD * z).clamp(0, 1)
+    if args.init == "typical":  # most typical train images per class (TypiClust typicality on ViT CLS)
+        idx = torch.from_numpy(selection.most_typical(emb, train_y.numpy(), args.ipc))
+        return train_u8[idx].float() / 255
+    picks = [torch.nonzero(train_y == c).flatten() for c in range(num_classes)]
+    idx = torch.cat([p[torch.randperm(len(p), generator=gen)[:args.ipc]] for p in picks])
+    return train_u8[idx].float() / 255
+
+
+def eigen_init(start01: torch.Tensor, labels: torch.Tensor, train_u8: torch.Tensor, train_y: torch.Tensor,
+               k: int) -> torch.Tensor:
+    """Express each start image in its class's eigen-image basis (PCA of that class's train pixels, as in
+    eigenfaces): class mean + projection onto the top-k principal components. k = 0 gives the class mean."""
+    out = torch.empty_like(start01)
+    for i, c in enumerate(labels.tolist()):
+        x = train_u8[train_y == c].flatten(1).float() / 255
+        mean = x.mean(0)
+        img = mean
+        if k > 0:
+            _, _, v = torch.pca_lowrank(x - mean, q=k, center=False, niter=4)  # v: (pixels, k), orthonormal
+            img = mean + ((start01[i].flatten().cpu() - mean) @ v) @ v.T
+        out[i] = img.view(start01.shape[1:]).clamp(0, 1).to(start01.device)
+    return out
+
+
+def lbp_codes(x01: torch.Tensor) -> torch.Tensor:
+    """8-neighbour, radius-1 local binary pattern of each channel: bit j is 1 where neighbour j ≥ centre.
+    Returns codes in [0, 255] (same shape as the input), edges replicate-padded."""
+    pad = F.pad(x01, (1, 1, 1, 1), mode="replicate")
+    h, w = x01.shape[-2:]
+    offsets = [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0), (1, 0)]  # clockwise from top-left
+    codes = torch.zeros_like(x01)
+    for bit, (dy, dx) in enumerate(offsets):
+        codes += (pad[..., dy:dy + h, dx:dx + w] >= x01).float() * 2 ** bit
+    return codes
+
+
+def lbp_init(start01: torch.Tensor, mode: str, amp: float) -> torch.Tensor:
+    """Local-binary-pattern start, from each start image alone (no blending across images).
+
+    'codes': the per-channel LBP code map scaled to [0, 1] — texture only, colour and brightness discarded.
+    'colour': the image's own mean colour + amp·(grey LBP/255 − 0.5) — its texture pattern on its flat colour."""
+    if mode == "codes":
+        return lbp_codes(start01) / 255
+    grey = start01.mean(1, keepdim=True)
+    colour = start01.mean((2, 3), keepdim=True)
+    return (colour + amp * (lbp_codes(grey) / 255 - 0.5)).clamp(0, 1).expand_as(start01).contiguous()
+
+
+def load_candidate(cand: Path, classes: list[str], labels: torch.Tensor) -> torch.Tensor:
+    """Images of an existing candidate dir (labels.csv + PNGs) as floats in [0, 1]; label order must match.
+
+    Rows whose class is absent from `labels` are dropped first (lets a 10-class init seed a class-subset run)."""
+    df = pd.read_csv(cand / "labels.csv", dtype=str)
+    df = df[df["label"].isin({classes[c] for c in labels.tolist()})]
+    if [classes.index(c) for c in df["label"]] != labels.tolist():
+        raise ValueError(f"{cand}/labels.csv label order does not match the expected class-major order")
+    arrs = [np.asarray(Image.open(cand / f).convert("RGB")) for f in df["filename"]]
+    return torch.from_numpy(np.stack(arrs)).permute(0, 3, 1, 2).float() / 255
+
+
+def save_candidate(out: Path, images01: torch.Tensor, labels: torch.Tensor, classes: list[str],
+                   soft: torch.Tensor | None = None) -> None:
+    """Write the baseline.py candidate (hard labels); soft labels, if any, go to soft_labels.csv beside it."""
+    img_dir = out / "images"
+    img_dir.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for i, (x, y) in enumerate(zip(images01, labels)):
+        name = f"dd2018_{i:03d}_{classes[y]}.png"
+        arr = (x.clamp(0, 1) * 255).round().byte().permute(1, 2, 0).cpu().numpy()
+        Image.fromarray(arr).save(img_dir / name)
+        rows.append((name, classes[y]))
+    pd.DataFrame(rows, columns=["filename", "label"]).to_csv(img_dir / "labels.csv", index=False)
+    if soft is not None:
+        probs = pd.DataFrame(soft.detach().cpu().numpy(), columns=classes)
+        probs.insert(0, "filename", [r[0] for r in rows])
+        probs.to_csv(out / "soft_labels.csv", index=False, float_format="%.4f")
+
+
+def dct_matrix(n: int, device: torch.device) -> torch.Tensor:
+    """Orthonormal DCT-II matrix M (n×n): coefficients C = M X Mᵀ, inverse X = Mᵀ C M."""
+    k = torch.arange(n, dtype=torch.float32)[:, None]
+    i = torch.arange(n, dtype=torch.float32)[None, :]
+    m = torch.cos(math.pi * (2 * i + 1) * k / (2 * n)) * math.sqrt(2 / n)
+    m[0] /= math.sqrt(2)
+    return m.to(device)
+
+
+def gaussian_blur(x: torch.Tensor, sigma: float) -> torch.Tensor:
+    """Separable Gaussian blur of an (N, C, H, W) tensor, reflect padding, kernel radius ceil(3σ)."""
+    r = max(1, math.ceil(3 * sigma))
+    t = torch.arange(-r, r + 1, dtype=x.dtype, device=x.device)
+    k = torch.exp(-t ** 2 / (2 * sigma ** 2))
+    k = k / k.sum()
+    c = x.shape[1]
+    x = F.conv2d(F.pad(x, (r, r, 0, 0), mode="reflect"), k.view(1, 1, 1, -1).expand(c, 1, 1, -1), groups=c)
+    return F.conv2d(F.pad(x, (0, 0, r, r), mode="reflect"), k.view(1, 1, -1, 1).expand(c, 1, -1, 1), groups=c)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--ipc", type=int, default=1, help="images per class")
+    p.add_argument("--iters", type=int, default=1000, help="outer optimisation steps")
+    p.add_argument("--lr", type=float, default=0.01, help="Adam LR on pixels in [0, 1]")
+    p.add_argument("--outer-batch", type=int, default=256, help="real images per outer step")
+    p.add_argument("--outer-chunk", type=int, default=128)
+    p.add_argument("--inner-chunk", type=int, default=16, help="images per chunk inside one evaluator batch")
+    p.add_argument("--store", choices=["cuda", "cpu"], default=None,
+                   help="where the trajectory (θ, m, v per step) lives; default cuda if ≤ 6 steps else cpu")
+    p.add_argument("--init", choices=["noise", "real", "typical"], default="noise")
+    p.add_argument("--init-from", type=Path, default=None,
+                   help="start from an existing candidate dir (labels.csv + PNGs), overrides --init")
+    p.add_argument("--init-lbp", choices=["codes", "colour"], default=None,
+                   help="replace each start image by a local-binary-pattern image of it (see lbp_init)")
+    p.add_argument("--lbp-amp", type=float, default=0.25, help="texture amplitude for --init-lbp colour")
+    p.add_argument("--init-eigen", type=int, default=None,
+                   help="replace each start image by its class mean + its projection on the class's top-K "
+                        "eigen-images (pixel PCA of that class's train images); 0 = class mean")
+    p.add_argument("--param", choices=["pixels", "lowres", "pyramid", "dct"], default="pixels",
+                   help="optimise free 64×64 pixels, or a low-res residual: image = clamp(init + upsample(δ)), "
+                        "so the start keeps full detail and only the learned change is smooth; pyramid = clamp(init + "
+                        "Σ_k upsample(δ_k)) over --pyr-sizes (coarse cells get the summed gradient of their patch, so "
+                        "Adam moves whole patches coherently); dct = image = clamp(IDCT(DCT(init) + δ)), Adam on "
+                        "orthonormal 2-D DCT coefficients (FReD-style frequency parametrisation, all 64×64 kept)")
+    p.add_argument("--lowres-size", type=int, default=32)
+    p.add_argument("--pyr-sizes", type=int, nargs="+", default=[4, 8, 16, 32, 64],
+                   help="grid sizes of the --param pyramid levels (each upsampled bilinearly to 64)")
+    p.add_argument("--dct-keep", type=int, default=64,
+                   help="--param dct: optimise only the lowest K×K DCT coefficients per channel (the rest stay at the "
+                        "start image's); 64 = all")
+    p.add_argument("--grad-blur", type=float, default=0.0,
+                   help="Gaussian σ (pixels) applied to the image gradient before each Adam step (--param pixels); "
+                        "a smoothed / Sobolev-style gradient. 0 = off")
+    p.add_argument("--head-align", type=float, default=0.0,
+                   help="weight of an extra outer loss: CE of scaled cosine between θ_T's CLS features of real "
+                        "images and the evaluator's fixed initial head rows (the head barely moves in 5 steps)")
+    p.add_argument("--head-scale", type=float, default=10.0, help="cosine-logit scale for --head-align")
+    p.add_argument("--dm-weight", type=float, default=0.0,
+                   help="distribution-matching regulariser (DM / class-centre concentration, survey §2.1.3, §2.1.5): "
+                        "cosine distance between each synthetic image's CLS feature at θ0 (evaluator train view) "
+                        "and its class's mean real-train CLS feature at θ0")
+    p.add_argument("--theta-noise", type=float, default=0.0,
+                   help="model augmentation (weight perturbation, survey §2.3.4): each outer step the simulated "
+                        "evaluator starts from θ0 + noise with per-tensor norm = this × ‖θ0 tensor‖")
+    p.add_argument("--supcon-weight", type=float, default=0.0,
+                   help="supervised contrastive term at IPC=1 (DATM-CLR / MIM4DD, survey §2.3.5, §2.1.5): CE of "
+                        "real-image CLS features at θ_T against the synthetic images' CLS features at θ_T as class "
+                        "prototypes (cosine / --supcon-temp); gradient reaches the images directly and via θ_T")
+    p.add_argument("--supcon-temp", type=float, default=0.1)
+    p.add_argument("--sep-weight", type=float, default=0.0,
+                   help="confusability-weighted separation: penalise cosine similarity between the synthetic class "
+                        "features (θ0 CLS, train view, mean per class), each class pair weighted by how mixed the two "
+                        "classes are among real train images (share of --sep-k nearest neighbours of the other class)")
+    p.add_argument("--sep-k", type=int, default=10)
+    p.add_argument("--observer-ce", type=float, default=0.0,
+                   help="RDED-style realism term (Sun et al., arXiv 2312.03526): weight of the cross-entropy of a "
+                        "full-data baseline.py checkpoint (--observer-ckpt) on each synthetic image's own label, "
+                        "evaluator train view with a fresh crop/flip draw per step")
+    p.add_argument("--observer-ckpt", type=Path, default=Path(__file__).resolve().parents[1] / "outputs" / "runs"
+                   / "saola" / "best.pt")
+    p.add_argument("--outer-sampling", choices=["random", "balanced", "strata"], default="random",
+                   help="real images per outer step: uniform over the pool, equal count per class, or stratified: "
+                        "strata = class × --strata-k k-means clusters of the frozen-ViT embedding, "
+                        "n_h = max(1, round(B·W_h)) per stratum, loss weighted W_h / n_h (unbiased for the "
+                        "train = val class/sub-type mix, lower variance than uniform)")
+    p.add_argument("--strata-k", type=int, default=8, help="k-means clusters per class for --outer-sampling strata")
+    p.add_argument("--min-agreement", type=float, default=None,
+                   help="drop train images whose 10-NN ViT label agreement is below this from the outer pool")
+    p.add_argument("--eps-start", type=float, default=None,
+                   help="Adam ε curriculum: start at this ε, anneal log-linearly to the evaluator's 1e-8")
+    p.add_argument("--eps-anneal-frac", type=float, default=0.7,
+                   help="fraction of outer steps over which ε reaches 1e-8 (exact recipe afterwards)")
+    p.add_argument("--soft-labels", action="store_true",
+                   help="also learn per-image label distributions (simulator-only diagnostic: baseline.py takes "
+                        "hard labels, so the official eval uses each soft label's argmax)")
+    p.add_argument("--label-mix", type=float, default=0.5,
+                   help="soft-label init = (1 - mix)·one-hot(own class) + mix·train class distribution")
+    p.add_argument("--label-lr", type=float, default=0.01, help="Adam LR on the soft-label logits")
+    p.add_argument("--nested-ipc", type=int, default=None,
+                   help="also train the first K images of each class as a stand-alone set (its own evaluator "
+                        "schedule); that subset becomes the run's primary candidate in <out>/images, the full "
+                        "set goes to <out>/full_set/images")
+    p.add_argument("--nested-weight", type=float, default=1.0, help="weight of the nested subset's outer loss")
+    p.add_argument("--teacher-ckpt", type=Path, default=None,
+                   help="baseline.py best.pt of a teacher; its predictions on the real outer batch become an "
+                        "extra soft target (KL) in the outer loss")
+    p.add_argument("--teacher-mix", type=float, default=0.5, help="outer CE weight → (1-mix)·CE + mix·T²·KL")
+    p.add_argument("--teacher-temp", type=float, default=2.0)
+    p.add_argument("--image-classes", type=lambda s: [int(c) for c in s.split(",")], default=None,
+                   help="comma-separated class indices that get synthetic images (default: all); the outer loss "
+                        "still scores real images of every class, so absent classes must be learnt implicitly")
+    p.add_argument("--tm-expert", default=None,
+                   help="trajectory-matching target: 'real:M' (M real-data AdamW steps from θ0) or a baseline.py "
+                        "best.pt; adds tm_weight·‖θ_T − θ*‖²/‖θ0 − θ*‖² to the outer loss")
+    p.add_argument("--tm-weight", type=float, default=1.0)
+    p.add_argument("--tm-fisher", type=int, default=0,
+                   help="weight the TM distance per parameter by the diagonal batch Fisher at θ*, estimated "
+                        "from this many real 32-image batches (0 = plain L2)")
+    p.add_argument("--tm-box", type=float, default=None,
+                   help="replace θ* by θ0 + clip(θ* − θ0, ±tm_box·Σlr), the nearest point the 5 steps can reach")
+    p.add_argument("--ce-weight", type=float, default=1.0, help="weight of the real-image outer loss (0 = pure TM)")
+    p.add_argument("--evaluator-augs", action="store_true",
+                   help="inner training uses the exact crops/flips baseline.py (seed 42, 2 workers) will apply, "
+                        "instead of random draws")
+    p.add_argument("--evaluator-augs-prob", type=float, default=1.0,
+                   help="with --evaluator-augs: per outer step, use the exact crops with this probability and random "
+                        "ones otherwise (hedge against the evaluator drawing different crops)")
+    p.add_argument("--exact-view", action="store_true",
+                   help="with --evaluator-augs: bit-exact copies of baseline.py's transforms (PIL integer-crop "
+                        "bilinear resize with uint8 rounding for the synthetic images, uint8 resize 256 + centre crop "
+                        "for real/validation images) instead of the float approximations")
+    p.add_argument("--add-val-frac", type=float, default=0.0,
+                   help="move this fraction of validation (fixed split, seed 1234) into the real pool; the rest "
+                        "stays held out for the simulator and is listed in <out>/val_holdout.csv")
+    p.add_argument("--siamese-k", type=int, default=1,
+                   help="inner unrolls per outer step, each with an independent crop/flip draw; the outer loss is "
+                        "their mean (K > 1 = expectation over augmentation draws)")
+    p.add_argument("--siamese-weight", type=float, default=0.0,
+                   help="with --siamese-k > 1: weight of the mean pairwise symmetric KL between the K trained "
+                        "models' predictions on the same real outer batch (consistency across draws)")
+    p.add_argument("--siamese-warmup-frac", type=float, default=0.0,
+                   help="ramp --siamese-weight linearly from 0 over this fraction of --iters")
+    p.add_argument("--siamese-stopgrad", action="store_true",
+                   help="consistency term = mean_k KL(stopgrad(mean_j p_j) || p_k) instead of the pairwise "
+                        "symmetric KL (each draw is pulled toward the detached ensemble, not toward each other)")
+    p.add_argument("--siamese-strat", action="store_true",
+                   help="with --siamese-k > 1: Latin-hypercube stratify the K crop/flip draws per (epoch, image) "
+                        "instead of drawing them independently (lower-variance estimate of the augmentation mean)")
+    p.add_argument("--head-pool-anchor", action="store_true",
+                   help="with --head-pool: branch 0 always starts from the seed-42 head (the official evaluator's), the "
+                        "other branches from the pool (hedge between the official seed and unseen seeds)")
+    p.add_argument("--head-pool", type=int, default=0,
+                   help="with --siamese-k > 1: each branch starts from the head baseline.py would use under a random "
+                        "--seed from 1000 … 1000+N−1 instead of the seed-42 head (robustness to the evaluator seed; "
+                        "seeds 0–2 and 42 stay unseen). --head-align then uses that branch's own head rows")
+    p.add_argument("--head-pool-fresh", action="store_true",
+                   help="with --siamese-k > 1: each branch starts from a freshly drawn head (same distribution as "
+                        "nn.Linear's default init in baseline.py, new draw every step) instead of a fixed seed pool")
+    p.add_argument("--sigreg-weight", type=float, default=0.0,
+                   help="weight of a head-free spread term on the synthetic images' θ0 CLS features (random train-view "
+                        "draws, L2-normalised, ZCA-whitened with real-train statistics), sliced Epps–Pulley "
+                        "(SIGReg, LeJEPA); see --sigreg-target")
+    p.add_argument("--sigreg-target", choices=["gauss", "real", "class"], default="real",
+                   help="gauss: whole set vs N(0, I) (isotropic spread); real: whole set vs real-train features "
+                        "(cover the data distribution); class: each class's images vs that class's real features")
+    p.add_argument("--sigreg-proj", type=int, default=256, help="random projection directions per step")
+    p.add_argument("--sigreg-augs", type=int, default=4, help="train-view draws per synthetic image per step")
+    p.add_argument("--siamese-worst", type=int, default=0,
+                   help="with --siamese-k > 1: average the task loss over the M worst of the K draws only "
+                        "(CVaR-style tail objective; 0 = mean over all K). The consistency term is unchanged")
+    p.add_argument("--sim-head-seeds", type=int, nargs="*", default=[],
+                   help="also log simulator val acc with the head baseline.py uses under these --seed values "
+                        "(sim_val_acc_s<seed>; random crops), as an in-run robustness meter")
+    p.add_argument("--class-groups", type=Path, default=None,
+                   help="JSON {\"groups\": [[c, …], …]} partitioning the classes: the inner evaluator gets a "
+                        "len(groups)-way head and every label (synthetic, outer real, val) is mapped to its group; "
+                        "candidates are still saved with their fine class so a later run can --init-from them")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--eval-every", type=int, default=50)
+    p.add_argument("--save-every", type=int, default=50)
+    p.add_argument("--keep-snapshot", type=int, nargs="*", default=[],
+                   help="also keep a copy of the candidate at these iters as images_step<it>/ (scored later as a "
+                        "short-run probe; the live images/ keeps being overwritten)")
+    p.add_argument("--no-final-eval", action="store_true")
+    p.add_argument("--relabel-every", type=int, default=None,
+                   help="class-free-init 'rotating classes': every K outer steps, randomly permute which image carries "
+                        "which (class-major) label slot, Adam moments moved with the pixels; images become good under "
+                        "many class assignments. Default off.")
+    p.add_argument("--relabel-seed", type=int, default=0)
+    p.add_argument("--langevin-sigma", type=float, default=0.0,
+                   help="plateau arm: after every Adam step add N(0, σ_t²) to the pixels, σ_t = σ·sqrt(lr_t / --lr) "
+                        "(SGLD: noise ∝ sqrt(step size), so it anneals with the lr schedule), [0, 1] pixel units. Default off.")
+    p.add_argument("--lr-restarts", type=int, default=1,
+                   help="cosine lr schedule split into N equal cycles (warm restarts to --lr at it = k·iters/N); 1 = the "
+                        "single cosine over --iters (default). Combine with --kick-every iters/N for basin hopping.")
+    p.add_argument("--kick-every", type=int, default=None,
+                   help="plateau probe (basin hopping): at every iteration it with it %% K == 0, including it = 0, add "
+                        "one N(0, --kick-sigma²) perturbation to the pixels, then keep optimising. Default off.")
+    p.add_argument("--kick-sigma", type=float, default=0.08)
+    p.add_argument("--noise-seed", type=int, default=0, help="generator for --langevin-sigma / --kick-every noise")
+    args = p.parse_args()
+    if (args.langevin_sigma > 0 or args.kick_every is not None) and (args.param != "pixels"
+                                                                     or (args.kick_every is not None and args.kick_every < 1)):
+        p.error("--langevin-sigma / --kick-every need --param pixels (and K ≥ 1)")
+    if args.grad_blur < 0 or (args.grad_blur > 0 and args.param != "pixels"):
+        p.error("--grad-blur σ needs σ ≥ 0 and --param pixels")
+    if args.param in ("pyramid", "dct") and args.sigreg_weight > 0:
+        p.error("--sigreg-weight is implemented for --param pixels / lowres only")
+    if not 1 <= args.dct_keep <= 64:
+        p.error("--dct-keep must lie in 1..64")
+    if args.param == "pyramid" and any(k < 1 or k > 64 for k in args.pyr_sizes):
+        p.error("--pyr-sizes must lie in 1..64")
+    if args.lr_restarts < 1 or args.iters % args.lr_restarts:
+        p.error("--lr-restarts N needs N ≥ 1 dividing --iters")
+    if args.relabel_every is not None and (args.relabel_every < 1 or args.param != "pixels" or args.soft_labels
+                                           or args.image_classes is not None or args.class_groups is not None):
+        p.error("--relabel-every K needs K ≥ 1, --param pixels, hard labels, no --image-classes/--class-groups")
+    if args.supcon_weight > 0 and args.ipc != 1:
+        p.error("--supcon-weight uses the synthetic images as one prototype per class, so it needs --ipc 1")
+    if args.nested_ipc is not None and not (0 < args.nested_ipc < args.ipc and not args.soft_labels):
+        p.error("--nested-ipc needs 0 < K < --ipc and hard labels")
+    if args.image_classes is not None and (args.init_from is None or args.nested_ipc is not None or args.soft_labels
+                                           or args.dm_weight > 0 or args.sep_weight > 0 or args.supcon_weight > 0):
+        p.error("--image-classes is only wired for --init-from, hard labels, and no nested/dm/sep/supcon terms")
+    if args.init_lbp is not None and args.init_eigen is not None:
+        p.error("--init-lbp and --init-eigen are separate starts; pick one")
+    if args.ce_weight <= 0 and args.tm_expert is None:
+        p.error("--ce-weight 0 needs --tm-expert (otherwise there is no outer loss)")
+    if args.tm_expert is not None and (args.nested_ipc is not None or args.soft_labels or args.supcon_weight > 0):
+        p.error("--tm-expert is only wired for the direct hard-label run (no nested/soft-label/supcon)")
+    if args.exact_view and not args.evaluator_augs:
+        p.error("--exact-view needs --evaluator-augs")
+    if args.siamese_k < 1 or (args.siamese_weight > 0 and args.siamese_k < 2):
+        p.error("--siamese-weight needs --siamese-k ≥ 2")
+    if (args.siamese_warmup_frac > 0 or args.siamese_stopgrad) and args.siamese_weight <= 0:
+        p.error("--siamese-warmup-frac / --siamese-stopgrad need --siamese-weight > 0")
+    if args.siamese_k > 1 and (args.soft_labels or args.tm_expert is not None or args.supcon_weight > 0
+                               or args.theta_noise > 0 or args.evaluator_augs):
+        p.error("--siamese-k > 1 is only wired for hard labels without tm/supcon/theta-noise/evaluator-augs")
+    if (args.siamese_strat or args.head_pool > 0 or args.siamese_worst > 0) and args.siamese_k < 2:
+        p.error("--siamese-strat / --head-pool / --siamese-worst need --siamese-k ≥ 2")
+    if args.siamese_worst != 0 and not 1 <= args.siamese_worst < args.siamese_k:
+        p.error("--siamese-worst M needs 1 ≤ M < --siamese-k")
+    if args.head_pool < 0:
+        p.error("--head-pool must be ≥ 0")
+    if args.head_pool_fresh and (args.head_pool > 0 or args.siamese_k < 2):
+        p.error("--head-pool-fresh replaces --head-pool N and needs --siamese-k ≥ 2")
+    if args.head_pool_anchor and args.head_pool == 0 and not args.head_pool_fresh:
+        p.error("--head-pool-anchor needs --head-pool N > 0 or --head-pool-fresh")
+    if args.sigreg_weight < 0 or args.sigreg_proj < 1 or args.sigreg_augs < 1:
+        p.error("--sigreg-weight ≥ 0, --sigreg-proj ≥ 1, --sigreg-augs ≥ 1")
+    if args.class_groups is not None and (args.soft_labels or args.teacher_ckpt is not None or args.tm_expert is not None
+                                          or args.image_classes is not None or args.dm_weight > 0
+                                          or args.sep_weight > 0 or args.supcon_weight > 0 or args.sigreg_weight > 0):
+        p.error("--class-groups is only wired for hard labels without teacher/tm/image-classes/dm/sep/supcon/sigreg")
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "config.json").write_text(json.dumps({k: str(v) for k, v in vars(args).items()}, indent=2) + "\n")
+    device = torch.device("cuda")
+    root = data_root()
+    classes = json.loads((root / "classes.json").read_text())
+    train_u8, train_y, _ = load_split(root, "train", classes)
+    val_u8, val_y, val_names = load_split(root, "validation", classes)
+    if args.add_val_frac > 0:
+        perm = torch.randperm(len(val_y), generator=torch.Generator().manual_seed(1234))
+        moved, kept = perm[:round(args.add_val_frac * len(val_y))], perm[round(args.add_val_frac * len(val_y)):]
+        train_u8, train_y = torch.cat([train_u8, val_u8[moved]]), torch.cat([train_y, val_y[moved]])
+        val_u8, val_y = val_u8[kept], val_y[kept]
+        pd.DataFrame({"filename": [val_names[i] for i in kept.tolist()],
+                      "label": [classes[c] for c in val_y.tolist()]}).to_csv(args.out / "val_holdout.csv", index=False)
+        print(f"real pool: train + {len(moved)} validation images; {len(kept)} validation images held out", flush=True)
+    group_of = torch.arange(len(classes))  # fine class -> inner label (identity unless --class-groups)
+    if args.class_groups is not None:
+        class_groups = json.loads(args.class_groups.read_text())["groups"]
+        if sorted(c for g in class_groups for c in g) != list(range(len(classes))):
+            raise ValueError(f"{args.class_groups}: groups {class_groups} do not partition {len(classes)} classes")
+        for gi, g in enumerate(class_groups):
+            group_of[g] = gi
+        val_y = group_of[val_y]  # val accuracy is measured at group level
+        print(f"class groups: {class_groups} -> {len(class_groups)}-way inner head", flush=True)
+    n_out = int(group_of.max()) + 1
+    train_u8, train_y, val_u8, val_y = (t.to(device) for t in (train_u8, train_y, val_u8, val_y))
+    group_of = group_of.to(device)
+    train_t = group_of[train_y]  # outer-loss targets; train_y stays fine for class-balanced sampling
+
+    model = dd2018.evaluator_init(n_out).to(device)
+    model.requires_grad_(False)
+    theta0 = {k: v.detach() for k, v in model.named_parameters()}
+
+    gen = torch.Generator().manual_seed(args.seed)
+    image_classes = torch.tensor(args.image_classes) if args.image_classes is not None else torch.arange(len(classes))
+    labels = image_classes.repeat_interleave(args.ipc).to(device)
+    missing = torch.isin(val_y, image_classes.to(device), invert=True)  # val images of classes with no synthetic image
+    emb =(selection.train_embeddings(root)
+           if (args.init == "typical" or args.min_agreement is not None or args.outer_sampling == "strata"
+               or args.sep_weight > 0) else None)
+    if args.init_from is not None:
+        init01 = load_candidate(args.init_from, classes, labels.cpu()).to(device)
+    else:
+        init01 = init_images(args, train_u8.cpu(), train_y.cpu(), len(classes), gen, emb).to(device)
+    if args.init_eigen is not None:
+        init01 = eigen_init(init01, labels.cpu(), train_u8.cpu(), train_y.cpu(), args.init_eigen)
+        print(f"eigen init: class mean + top-{args.init_eigen} eigen-images of each start image", flush=True)
+    if args.init_lbp is not None:
+        init01 = lbp_init(init01, args.init_lbp, args.lbp_amp)
+        print(f"LBP init ({args.init_lbp}, amp {args.lbp_amp})", flush=True)
+    labels_fine = labels  # saved with the candidate; `labels` below is what the inner evaluator trains on
+    labels = group_of[labels]
+    if args.param == "lowres":
+        param = torch.zeros(len(init01), 3, args.lowres_size, args.lowres_size, device=device, requires_grad=True)
+        render = lambda: (init01 + F.interpolate(param, size=64, mode="bilinear", align_corners=False)).clamp(0, 1)
+        params = [param]
+    elif args.param == "pyramid":
+        params = [torch.zeros(len(init01), 3, k, k, device=device, requires_grad=True) for k in args.pyr_sizes]
+        param = params[0]
+
+        def render() -> torch.Tensor:
+            delta = sum(z if z.shape[-1] == 64 else F.interpolate(z, size=64, mode="bilinear", align_corners=False)
+                        for z in params)
+            return (init01 + delta).clamp(0, 1)
+    elif args.param == "dct":
+        dct_m = dct_matrix(64, device)  # orthonormal: X = Mᵀ C M, C = M X Mᵀ
+        coef0 = dct_m @ init01 @ dct_m.T
+        kd = args.dct_keep
+        param = torch.zeros(len(init01), 3, kd, kd, device=device, requires_grad=True)
+        render = lambda: (dct_m.T @ (coef0 + F.pad(param, (0, 64 - kd, 0, 64 - kd))) @ dct_m).clamp(0, 1)
+        params = [param]
+    else:
+        param = init01.clone().requires_grad_(True)
+        render = lambda: param
+        params = [param]
+    feats: dict[str, torch.Tensor] = {}
+    if (args.head_align > 0 or args.dm_weight > 0 or args.supcon_weight > 0 or args.sep_weight > 0
+            or args.sigreg_weight > 0):
+        # capture the CLS features entering the head while feats["on"] is set
+        model.heads.register_forward_hook(lambda m, i, o: feats.__setitem__("f", i[0]) if feats.get("on") else None)
+    if args.head_align > 0:
+        head_w0 = F.normalize(theta0["heads.head.weight"], dim=1)
+    head_ref = {"w": head_w0} if args.head_align > 0 else {}  # head rows --head-align aligns to (per branch)
+    head_pool = [theta0 | {k: v.to(device) for k, v in dd2018.head_init(n_out, 1000 + i).items()}
+                 for i in range(args.head_pool)]
+    sim_heads = {s: theta0 | {k: v.to(device) for k, v in dd2018.head_init(n_out, s).items()}
+                 for s in args.sim_head_seeds}
+    if head_pool:
+        print(f"head pool: {len(head_pool)} evaluator heads (baseline --seed 1000 … {999 + len(head_pool)})", flush=True)
+    if args.teacher_ckpt is not None:  # teacher log-probs (temperature T) on every real train image, once
+        ckpt = torch.load(args.teacher_ckpt, map_location="cpu", weights_only=True)
+        if ckpt["classes"] != classes:
+            raise ValueError(f"teacher classes {ckpt['classes']} != {classes}")
+        teacher = dd2018.evaluator_init(len(classes)).to(device).eval()
+        teacher.load_state_dict(ckpt["model_state"])
+        with torch.no_grad():
+            t_logits = torch.cat([teacher(dd2018.eval_view(train_u8[i:i + 512].float() / 255))
+                                  for i in range(0, len(train_y), 512)])
+        teacher_logp = F.log_softmax(t_logits / args.teacher_temp, dim=1)
+        print(f"teacher {args.teacher_ckpt}: train acc {(t_logits.argmax(1) == train_y).float().mean().item():.4f}",
+              flush=True)
+        del teacher, ckpt, t_logits
+    if args.observer_ce > 0:
+        ckpt = torch.load(args.observer_ckpt, map_location="cpu", weights_only=True)
+        if ckpt["classes"] != classes:
+            raise ValueError(f"observer classes {ckpt['classes']} != {classes}")
+        observer = dd2018.evaluator_init(len(classes)).to(device).eval()
+        observer.load_state_dict(ckpt["model_state"])
+        observer.requires_grad_(False)
+        del ckpt
+    if args.tm_expert is not None:  # trajectory-matching target θ* and its normaliser ‖θ0 − θ*‖²
+        if args.tm_expert.startswith("real:"):
+            tm_target = trajectory.train_real_expert(model, train_u8, train_y, int(args.tm_expert[5:]), args.seed)
+        else:
+            tm_target = trajectory.load_checkpoint_expert(Path(args.tm_expert), list(theta0), device)
+        tm_raw_acc = dd2018.accuracy(model, tm_target, val_u8, val_y)
+        if args.tm_box is not None:
+            tm_target = trajectory.box_project(theta0, tm_target, args.tm_box * sum(dd2018.inner_lrs()))
+        tm_w = {k: torch.ones((), device=device) for k in theta0}
+        if args.tm_fisher > 0:  # diag E[g²] at θ* over real batches (eval view, the outer loss's input)
+            fgen = torch.Generator(device=device).manual_seed(args.seed + 7)
+            leaf_f = {k: v.detach().clone().requires_grad_(True) for k, v in tm_target.items()}
+            fisher = {k: torch.zeros_like(v) for k, v in tm_target.items()}
+            for _ in range(args.tm_fisher):
+                bidx = torch.randint(len(train_y), (32,), device=device, generator=fgen)
+                ce = F.cross_entropy(functional_call(model, leaf_f, (dd2018.eval_view(train_u8[bidx].float() / 255),)),
+                                     train_y[bidx])
+                for k, g in zip(leaf_f, torch.autograd.grad(ce, list(leaf_f.values()))):
+                    fisher[k] += g.pow(2)
+            mean_f = sum(f.sum() for f in fisher.values()) / sum(f.numel() for f in fisher.values())
+            tm_w = {k: f / mean_f for k, f in fisher.items()}
+            del leaf_f, fisher
+        tm_norm = sum((tm_w[k] * (tm_target[k] - theta0[k]).pow(2)).sum() for k in theta0)
+        print(f"TM target {args.tm_expert} (box {args.tm_box}): val acc raw {tm_raw_acc:.4f}, "
+              f"target {dd2018.accuracy(model, tm_target, val_u8, val_y):.4f}, ‖θ0 − θ*‖² {tm_norm.item():.4g}",
+              flush=True)
+
+    def real_loss(params: dict[str, torch.Tensor], chunk: torch.Tensor, w: torch.Tensor,
+                  x: torch.Tensor, return_logits: bool = False) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        """Weighted outer loss on real images `chunk` (pre-viewed as `x`) under parameters `params`."""
+        feats["on"] = args.head_align > 0
+        logits = functional_call(model, params, (x,))
+        per = F.cross_entropy(logits, train_t[chunk], reduction="none")
+        if args.teacher_ckpt is not None:
+            kl = F.kl_div(F.log_softmax(logits / args.teacher_temp, dim=1), teacher_logp[chunk],
+                          log_target=True, reduction="none").sum(1)
+            per = (1 - args.teacher_mix) * per + args.teacher_mix * args.teacher_temp ** 2 * kl
+        loss = (w * per).sum()
+        if args.head_align > 0:
+            cos = F.normalize(feats.pop("f"), dim=1) @ head_ref["w"].T
+            loss = loss + args.head_align * (w * F.cross_entropy(args.head_scale * cos, train_t[chunk],
+                                                                 reduction="none")).sum()
+        feats["on"] = False
+        return (loss, logits) if return_logits else loss
+
+    def cls_features(params: dict[str, torch.Tensor], x: torch.Tensor) -> torch.Tensor:
+        feats["on"] = True
+        functional_call(model, params, (x,))
+        feats["on"] = False
+        return feats.pop("f")
+
+    if args.dm_weight > 0:  # real class centres at θ0 (unit-normalised CLS features, mean per class, renormalised)
+        with torch.no_grad():
+            f_real = torch.cat([F.normalize(cls_features(theta0, dd2018.eval_view(train_u8[i:i + 512].float() / 255)),
+                                            dim=1) for i in range(0, len(train_y), 512)])
+            centres = F.normalize(torch.stack([f_real[train_y == c].mean(0) for c in range(len(classes))]), dim=1)
+            del f_real
+    if args.sigreg_weight > 0:  # real θ0 CLS features (same view and normalisation as --dm-weight) and their whitening
+        with torch.no_grad():
+            sig_real = torch.cat([F.normalize(cls_features(theta0, dd2018.eval_view(train_u8[i:i + 512].float() / 255)),
+                                              dim=1) for i in range(0, len(train_y), 512)])
+            sig_whiten = sigreg.Whitener(sig_real)
+            sig_real = sig_whiten(sig_real)
+        sig_y = train_y.to(device)
+    sig_gen = torch.Generator(device=device).manual_seed(args.seed + 7)
+    dm_gen = torch.Generator(device=device).manual_seed(args.seed + 2)
+    noise_gen = torch.Generator(device=device).manual_seed(args.seed + 3)
+    pool_gen = torch.Generator().manual_seed(args.seed + 6)  # --head-pool draws
+    sep_gen = torch.Generator(device=device).manual_seed(args.seed + 4)
+    obs_gen = torch.Generator(device=device).manual_seed(args.seed + 5)
+    if args.sep_weight > 0:  # class-pair confusability from real-train kNN on frozen ViT embeddings
+        nn_idx, _ = selection.knn(emb, args.sep_k)
+        y_t = train_y.to(nn_idx.device)
+        mix = torch.zeros(len(classes), len(classes), device=device)
+        mix.index_put_((y_t[:, None].expand_as(nn_idx).flatten(), y_t[nn_idx].flatten()),
+                       torch.ones(nn_idx.numel(), device=device), accumulate=True)
+        mix = mix / mix.sum(1, keepdim=True)
+        sep_w = (mix + mix.T) / 2
+        sep_w.fill_diagonal_(0)
+        sep_w = sep_w / sep_w.sum()
+        top = [(sep_w[a, b].item(), classes[a], classes[b]) for a in range(len(classes)) for b in range(a + 1, len(classes))]
+        print("sep pair weights (top 5):", [(f"{w:.3f}", a, b) for w, a, b in sorted(top, reverse=True)[:5]], flush=True)
+        del nn_idx
+
+    def perturbed_theta0() -> dict[str, torch.Tensor]:
+        out = {}
+        for k, v in theta0.items():
+            n = torch.randn(v.shape, device=device, generator=noise_gen)
+            out[k] = v + args.theta_noise * v.norm() * n / n.norm().clamp_min(1e-12)
+        return out
+    pool = torch.arange(len(train_y), device=device)
+    if args.min_agreement is not None:
+        agree = torch.from_numpy(selection.knn_agreement(emb, train_y.cpu().numpy())).to(device)
+        pool = pool[agree >= args.min_agreement]
+        print(f"outer pool: kept {len(pool)} / {len(train_y)} train images (10-NN agreement ≥ {args.min_agreement})",
+              flush=True)
+    class_pools = [pool[train_y[pool] == c] for c in range(len(classes))]
+    if args.outer_sampling == "strata":
+        stratum = torch.from_numpy(selection.class_clusters(emb, train_y.cpu().numpy(), args.strata_k)).to(device)
+        strata_pools = [pool[stratum[pool] == h] for h in torch.unique(stratum[pool]).tolist()]
+        strata_w = torch.tensor([len(sp) / len(pool) for sp in strata_pools], device=device)
+        strata_n = [max(1, round(args.outer_batch * w.item())) for w in strata_w]
+        print(f"outer strata: {len(strata_pools)} (class × {args.strata_k} clusters), "
+              f"{sum(strata_n)} real images per step", flush=True)
+
+    def sample_outer(gen_: torch.Generator) -> tuple[torch.Tensor, torch.Tensor]:
+        """Real-image indices for one outer step and their loss weights (summing to 1)."""
+        if args.outer_sampling == "strata":
+            idx = torch.cat([sp[torch.randint(len(sp), (k,), device=device, generator=gen_)]
+                             for sp, k in zip(strata_pools, strata_n)])
+            wts = torch.cat([w.expand(k) / k for w, k in zip(strata_w, strata_n)])
+            return idx, wts
+        if args.outer_sampling == "random":
+            idx = pool[torch.randint(len(pool), (args.outer_batch,), device=device, generator=gen_)]
+            return idx, torch.full((len(idx),), 1 / len(idx), device=device)
+        counts = [args.outer_batch // len(classes)] * len(classes)
+        for c in torch.randperm(len(classes), device=device, generator=gen_)[:args.outer_batch % len(classes)].tolist():
+            counts[c] += 1
+        idx = torch.cat([cp[torch.randint(len(cp), (k,), device=device, generator=gen_)]
+                         for cp, k in zip(class_pools, counts)])
+        return idx, torch.full((len(idx),), 1 / len(idx), device=device)
+
+    def siamese_grads(imgs: torch.Tensor, labs: torch.Tensor, batches_: list, store_: str, weight: float,
+                      eps: float, idx: torch.Tensor, wts: torch.Tensor, lam: float) -> tuple[torch.Tensor, float, dict]:
+        """d(outer loss)/d imgs for K = --siamese-k evaluator runs on `imgs` with independent augmentation draws.
+
+        Outer loss = weight·(mean_k L(θ_T^k) + λ·mean over pairs of Σ_i w_i·symKL(p_k(x_i), p_l(x_i))) on the
+        same real batch (with --siamese-stopgrad: λ·mean_k Σ_i w_i·KL(sg(p̄(x_i)) || p_k(x_i))); each branch's
+        dθ_T^k is then pulled back through its own stored trajectory. `siam_kl` always logs the pairwise symKL.
+        --siamese-strat draws the K augmentation tables jointly (stratified), --head-pool gives each branch its own
+        evaluator head, --siamese-worst M replaces mean_k L(θ_T^k) by the mean over the M largest (chosen on a
+        no-grad pass over the same batch)."""
+        tables = (dd2018.stratified_aug_tables(args.siamese_k, len(imgs), aug_gen) if args.siamese_strat
+                  else [None] * args.siamese_k)
+        if args.head_pool_fresh:
+            starts = [theta0 | dd2018.random_head(theta0["heads.head.weight"].shape, pool_gen, device)
+                      for _ in range(args.siamese_k)]
+        elif head_pool:
+            starts = [head_pool[j] for j in torch.randint(len(head_pool), (args.siamese_k,), generator=pool_gen).tolist()]
+        else:
+            starts = [theta0] * args.siamese_k
+        if args.head_pool_anchor:
+            starts[0] = theta0
+        heads = [F.normalize(s["heads.head.weight"], dim=1) for s in starts] if args.head_align > 0 else []
+        trajs, leaves = [], []
+        for k in range(args.siamese_k):
+            theta_T, traj = dd2018.train_forward(model, starts[k], imgs, labs, aug_gen, batches_, args.inner_chunk,
+                                                 store=store_, eps=eps, aug_table=tables[k])
+            trajs.append(traj)
+            leaves.append({k: v.requires_grad_(True) for k, v in zip(traj.names, theta_T)})
+            del theta_T
+        task_w = None  # per-branch weights of the task loss; None = plain mean
+        if args.siamese_worst > 0:
+            with torch.no_grad():
+                full = [0.0] * args.siamese_k
+                for chunk, w in zip(idx.split(args.outer_chunk), wts.split(args.outer_chunk)):
+                    x = dd2018.eval_view(train_u8[chunk].float() / 255)
+                    for k, leaf in enumerate(leaves):
+                        if heads:
+                            head_ref["w"] = heads[k]
+                        full[k] += real_loss(leaf, chunk, w, x).item()
+            worst = sorted(range(args.siamese_k), key=lambda k: full[k], reverse=True)[:args.siamese_worst]
+            task_w = [1 / args.siamese_worst if k in worst else 0.0 for k in range(args.siamese_k)]
+        total, kl_total, agree, branch = 0.0, 0.0, 0.0, [0.0] * args.siamese_k
+        pairs = [(a, b) for a in range(args.siamese_k) for b in range(a + 1, args.siamese_k)]
+        for chunk, w in zip(idx.split(args.outer_chunk), wts.split(args.outer_chunk)):
+            x = dd2018.eval_view(train_u8[chunk].float() / 255)
+            losses, logps = [], []
+            for k, leaf in enumerate(leaves):
+                if heads:
+                    head_ref["w"] = heads[k]
+                loss_k, logits_k = real_loss(leaf, chunk, w, x, return_logits=True)
+                losses.append(loss_k)
+                logps.append(F.log_softmax(logits_k, dim=1))
+                branch[k] += loss_k.item()
+            kl = sum((w * ((logps[a].exp() - logps[b].exp()) * (logps[a] - logps[b])).sum(1)).sum()
+                     for a, b in pairs) / len(pairs)
+            if args.siamese_stopgrad:
+                log_mean = (torch.logsumexp(torch.stack(logps), 0) - math.log(len(logps))).detach()
+                consistency = sum((w * (log_mean.exp() * (log_mean - lp)).sum(1)).sum() for lp in logps) / len(logps)
+            else:
+                consistency = kl
+            task = (sum(losses) / len(losses) if task_w is None
+                    else sum(c * l for c, l in zip(task_w, losses) if c > 0))
+            loss = weight * (task + lam * consistency)
+            loss.backward()
+            total += loss.item()
+            kl_total += kl.item()
+            agree += sum((w * (logps[a].argmax(1) == logps[b].argmax(1))).sum().item() for a, b in pairs) / len(pairs)
+        dimgs = torch.zeros_like(imgs)
+        for traj, leaf in zip(trajs, leaves):
+            dtheta = [leaf[k].grad for k in traj.names]
+            if dtheta[0] is None:  # branch outside the --siamese-worst set with λ = 0: no gradient reaches it
+                continue
+            dimgs += dd2018.train_backward(model, traj, imgs, labs, dtheta, args.inner_chunk)[0]
+            del dtheta
+        del trajs, leaves
+        rec = {"siam_kl": round(kl_total, 5), "siam_agree": round(agree, 4),
+               "siam_branch_loss": [round(b, 5) for b in branch]}
+        if task_w is not None:
+            rec["siam_worst"] = [k for k, c in enumerate(task_w) if c > 0]
+        return dimgs, total, rec
+
+    def eps_at(it_: int) -> float:
+        if args.eps_start is None:
+            return dd2018.EPS
+        frac = min(1.0, it_ / max(1, args.eps_anneal_frac * args.iters))
+        return float(math.exp((1 - frac) * math.log(args.eps_start) + frac * math.log(dd2018.EPS)))
+    groups = [{"params": params, "lr": args.lr}]
+    label_logits = None
+    if args.soft_labels:
+        prior = torch.bincount(train_y, minlength=len(classes)).float().to(device)
+        prior /= prior.sum()
+        init_probs = (1 - args.label_mix) * F.one_hot(labels, len(classes)).float() + args.label_mix * prior
+        label_logits = init_probs.log().requires_grad_(True)
+        groups.append({"params": [label_logits], "lr": args.label_lr})
+    opt = torch.optim.Adam(groups)
+    soft_probs = lambda: label_logits.softmax(1) if label_logits is not None else None
+    train_labels = lambda: soft_probs().detach() if label_logits is not None else labels
+    hard_labels = lambda: soft_probs().argmax(1) if label_logits is not None else labels
+    sched = (torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.iters) if args.lr_restarts == 1 else
+             torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(opt, T_0=args.iters // args.lr_restarts))
+    aug_gen = torch.Generator(device=device).manual_seed(args.seed)
+    batch_gen = torch.Generator(device=device).manual_seed(args.seed + 1)
+    batches = dd2018.evaluator_batches(len(labels))
+    aug_table = dd2018.evaluator_aug_params if args.exact_view else (lambda n: dd2018.evaluator_augs(n)[0])
+    real_view = dd2018.exact_eval_view if args.exact_view else dd2018.eval_view
+    augs = aug_table(len(labels)) if args.evaluator_augs else None
+    exact_gen = torch.Generator().manual_seed(args.seed + 3)
+    relabel_gen = torch.Generator().manual_seed(args.relabel_seed)
+    noise_gen = torch.Generator(device=device).manual_seed(args.noise_seed)
+    n_steps = sum(len(b) for b in batches)
+    store = args.store or ("cuda" if n_steps <= 6 else "cpu")
+    print(f"{len(labels)} images -> {n_steps} evaluator steps; trajectory stored on {store}", flush=True)
+    sub = None
+    if args.nested_ipc is not None:  # labels are class-major, so the first K of class c sit at c·ipc + j
+        sub = ((torch.arange(len(classes)) * args.ipc)[:, None] + torch.arange(args.nested_ipc)).flatten().to(device)
+        sub_batches = dd2018.evaluator_batches(len(sub))
+        sub_augs = aug_table(len(sub)) if args.evaluator_augs else None
+        sub_steps = sum(len(b) for b in sub_batches)
+        sub_store = args.store or ("cuda" if sub_steps <= 6 else "cpu")
+        print(f"nested subset: {len(sub)} images -> {sub_steps} evaluator steps (weight {args.nested_weight})",
+              flush=True)
+    log = (args.out / "log.jsonl").open("a")
+
+    with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):  # double backward support
+        for it in range(args.iters + 1):
+            record: dict = {"iter": it}
+            if it % args.eval_every == 0 or it == args.iters:
+                theta_T, _ = dd2018.train_forward(model, theta0, render().detach(), train_labels(), aug_gen, batches,
+                                                  args.inner_chunk, store=None, aug_table=augs)
+                theta = dict(zip(theta0, theta_T))
+                full_acc = dd2018.accuracy(model, theta, val_u8, val_y, exact=args.exact_view)
+                if missing.any():
+                    record["sim_missing_acc"] = dd2018.accuracy(model, theta, val_u8[missing], val_y[missing], exact=args.exact_view)
+                    record["sim_present_acc"] = dd2018.accuracy(model, theta, val_u8[~missing], val_y[~missing], exact=args.exact_view)
+                if sub is None:
+                    record["sim_val_acc"] = full_acc
+                else:  # the subset is the primary candidate (what the watcher scores)
+                    theta_T, _ = dd2018.train_forward(model, theta0, render().detach()[sub], labels[sub], aug_gen,
+                                                      sub_batches, args.inner_chunk, store=None, aug_table=sub_augs)
+                    record["sim_val_acc"] = dd2018.accuracy(model, dict(zip(theta0, theta_T)), val_u8, val_y, exact=args.exact_view)
+                    record["sim_full_val_acc"] = full_acc
+                record["sim_init_val_acc"] = dd2018.accuracy(model, theta0, val_u8, val_y, exact=args.exact_view) if it == 0 else None
+                for s, start in sim_heads.items():  # the scored candidate (subset when nested) under other heads
+                    cand, cand_y, cand_b = ((render().detach(), train_labels(), batches) if sub is None
+                                            else (render().detach()[sub], labels[sub], sub_batches))
+                    theta_T, _ = dd2018.train_forward(model, start, cand, cand_y, aug_gen, cand_b, args.inner_chunk,
+                                                      store=None)
+                    record[f"sim_val_acc_s{s}"] = dd2018.accuracy(model, dict(zip(theta0, theta_T)), val_u8, val_y, exact=args.exact_view)
+            if it % args.save_every == 0 or it == args.iters or it in args.keep_snapshot:
+                if sub is None:
+                    save_candidate(args.out, render().detach(),
+                                   (hard_labels() if args.class_groups is None else labels_fine).cpu(), classes,
+                                   soft_probs())
+                else:
+                    save_candidate(args.out / "full_set", render().detach(), labels_fine.cpu(), classes)
+                    save_candidate(args.out, render().detach()[sub], labels_fine[sub].cpu(), classes)
+                if it in args.keep_snapshot:
+                    shutil.copytree(args.out / "images", args.out / f"images_step{it}", dirs_exist_ok=True)
+            if it == args.iters:
+                print(json.dumps(record), flush=True)
+                log.write(json.dumps(record) + "\n")
+                break
+
+            if args.relabel_every is not None and it > 0 and it % args.relabel_every == 0:
+                perm = torch.randperm(len(labels), generator=relabel_gen).to(device)
+                with torch.no_grad():
+                    param.copy_(param[perm])
+                    for state in opt.state[param].values():
+                        if torch.is_tensor(state) and state.shape == param.shape:
+                            state.copy_(state[perm])
+                record["relabel"] = it // args.relabel_every
+            if args.kick_every is not None and it % args.kick_every == 0:
+                with torch.no_grad():
+                    param.add_(torch.randn(param.shape, generator=noise_gen, device=device) * args.kick_sigma).clamp_(0, 1)
+                record["kick"] = args.kick_sigma
+
+            t0 = time.time()
+            probs = soft_probs()  # keeps the graph to label_logits
+            y_inner = probs.detach() if probs is not None else labels
+            eps = eps_at(it)
+            images = render()  # graph to `param` (identity for pixels)
+            theta_start = perturbed_theta0() if args.theta_noise > 0 else theta0
+            exact = augs is not None and torch.rand((), generator=exact_gen).item() < args.evaluator_augs_prob
+            record["exact_augs"] = exact if augs is not None else None
+            if args.siamese_k > 1:
+                idx, wts = sample_outer(batch_gen)
+                lam = args.siamese_weight
+                if args.siamese_warmup_frac > 0:
+                    lam *= min(1.0, it / (args.siamese_warmup_frac * args.iters))
+                    record["siam_lambda"] = round(lam, 4)
+                dimages, outer_loss, rec = siamese_grads(images.detach(), labels, batches, store, 1.0, eps, idx, wts,
+                                                         lam)
+                record |= rec
+                if sub is not None:  # the subset trained alone under its own schedule, same real batch
+                    dsub, nested_loss, rec = siamese_grads(images.detach()[sub], labels[sub], sub_batches, sub_store,
+                                                           args.nested_weight, eps, idx, wts, lam)
+                    dimages = dimages.index_add(0, sub, dsub)
+                    record |= {"nested_loss": round(nested_loss, 5)} | {f"nested_{k}": v for k, v in rec.items()}
+                opt.zero_grad(set_to_none=True)
+                images.backward(dimages)  # into `param`
+            else:
+                theta_T, traj = dd2018.train_forward(model, theta_start, images.detach(), y_inner, aug_gen, batches,
+                                                     args.inner_chunk, store=store, eps=eps,
+                                                     aug_table=augs if exact else None)
+                del theta_start
+                opt.zero_grad(set_to_none=True)  # before the outer loop: --supcon-weight writes image grads there
+                names = traj.names
+                # dL/dθ_T on a real batch, chunked; then pull it back through the stored training trajectory.
+                leaf = {k: v.requires_grad_(True) for k, v in zip(names, theta_T)}
+                idx, wts = sample_outer(batch_gen)
+                outer_loss, supcon_total = 0.0, 0.0
+                if args.tm_expert is not None:
+                    tm = sum((tm_w[k] * (leaf[k] - tm_target[k]).pow(2)).sum() for k in names) / tm_norm
+                    (args.tm_weight * tm).backward()
+                    record["tm_loss"] = round(tm.item(), 6)
+                    outer_loss += args.tm_weight * tm.item()
+                for chunk, w in zip(idx.split(args.outer_chunk), wts.split(args.outer_chunk)):
+                    if args.ce_weight <= 0:
+                        break
+                    x = real_view(train_u8[chunk].float() / 255)
+                    loss = args.ce_weight * real_loss(leaf, chunk, w, x)
+                    if args.supcon_weight > 0:
+                        f_real = F.normalize(cls_features(leaf, x), dim=1)
+                        protos = F.normalize(cls_features(leaf, dd2018.eval_view(render())), dim=1)  # fresh graph
+                        sc = (w * F.cross_entropy(f_real @ protos.T / args.supcon_temp, train_y[chunk],
+                                                  reduction="none")).sum()
+                        loss = loss + args.supcon_weight * sc
+                        supcon_total += sc.item()
+                    loss.backward()
+                    outer_loss += loss.item()
+                dtheta = [leaf[k].grad for k in names]
+                del leaf, theta_T
+                dimages, dlabels = dd2018.train_backward(model, traj, images.detach(), y_inner, dtheta, args.inner_chunk)
+                del traj, dtheta
+                if sub is not None:  # the subset trained alone under its own schedule, same real batch
+                    theta_T, traj = dd2018.train_forward(model, theta0, images.detach()[sub], labels[sub], aug_gen,
+                                                         sub_batches, args.inner_chunk, store=sub_store, eps=eps,
+                                                         aug_table=sub_augs)
+                    leaf = {k: v.requires_grad_(True) for k, v in zip(traj.names, theta_T)}
+                    nested_loss = 0.0
+                    for chunk, w in zip(idx.split(args.outer_chunk), wts.split(args.outer_chunk)):
+                        loss = args.nested_weight * real_loss(leaf, chunk, w, real_view(train_u8[chunk].float() / 255))
+                        loss.backward()
+                        nested_loss += loss.item()
+                    dtheta = [leaf[k].grad for k in traj.names]
+                    del leaf, theta_T
+                    dsub, _ = dd2018.train_backward(model, traj, images.detach()[sub], labels[sub], dtheta,
+                                                    args.inner_chunk)
+                    dimages = dimages.index_add(0, sub, dsub)
+                    record["nested_loss"] = round(nested_loss, 5)
+                images.backward(dimages)  # into `param`
+                if probs is not None:
+                    probs.backward(dlabels)
+            if args.dm_weight > 0:
+                x_syn = dd2018.train_view(render(), dd2018.sample_aug(len(labels), dm_gen))
+                dm = (1 - (F.normalize(cls_features(theta0, x_syn), dim=1) * centres[labels]).sum(1)).mean()
+                (args.dm_weight * dm).backward()
+                record["dm_loss"] = round(dm.item(), 5)
+            if args.sigreg_weight > 0:
+                n_syn = len(labels)
+                y_syn = labels.repeat(args.sigreg_augs)
+                x_syn = dd2018.train_view(render().repeat(args.sigreg_augs, 1, 1, 1),
+                                          dd2018.sample_aug(n_syn * args.sigreg_augs, sig_gen))
+                f = sig_whiten(F.normalize(cls_features(theta0, x_syn), dim=1))
+                dirs = sigreg.random_directions(f.shape[1], args.sigreg_proj, sig_gen, device)
+                if args.sigreg_target == "gauss":
+                    sig = sigreg.sigreg(f, dirs)
+                elif args.sigreg_target == "real":
+                    ref = sig_real[torch.randint(len(sig_real), (2048,), device=device, generator=sig_gen)]
+                    sig = sigreg.sliced_cf_distance(f, ref, dirs)
+                else:
+                    sig = 0.0
+                    for c in range(len(classes)):
+                        pool_c = (sig_y == c).nonzero().squeeze(1)
+                        ref = sig_real[pool_c[torch.randint(len(pool_c), (512,), device=device, generator=sig_gen)]]
+                        sig = sig + sigreg.sliced_cf_distance(f[y_syn == c], ref, dirs) / len(classes)
+                g_before = param.grad.clone()
+                (args.sigreg_weight * sig).backward()
+                record["sigreg_loss"] = round(sig.item(), 6)
+                record["sigreg_grad_norm"] = round((param.grad - g_before).norm().item(), 6)
+                record["grad_norm_before_sigreg"] = round(g_before.norm().item(), 6)
+                del g_before
+            if args.sep_weight > 0:
+                x_syn = dd2018.train_view(render(), dd2018.sample_aug(len(labels), sep_gen))
+                f = F.normalize(cls_features(theta0, x_syn), dim=1)
+                f = F.normalize(torch.stack([f[labels == c].mean(0) for c in range(len(classes))]), dim=1)
+                sep = (sep_w * (f @ f.T)).sum()
+                (args.sep_weight * sep).backward()
+                record["sep_loss"] = round(sep.item(), 5)
+            if args.observer_ce > 0:
+                x_syn = dd2018.train_view(render(), dd2018.sample_aug(len(labels), obs_gen))
+                obs = F.cross_entropy(observer(x_syn), labels)
+                (args.observer_ce * obs).backward()
+                record["observer_ce"] = round(obs.item(), 5)
+            if args.supcon_weight > 0:
+                record["supcon_loss"] = round(supcon_total, 5)
+            grad_norm = math.sqrt(sum(float(z.grad.pow(2).sum()) for z in params))
+            if not np.isfinite(grad_norm):
+                raise FloatingPointError(f"non-finite image gradient at iter {it}")
+            if args.grad_blur > 0:
+                with torch.no_grad():
+                    param.grad.copy_(gaussian_blur(param.grad, args.grad_blur))
+            opt.step()
+            sched.step()
+            with torch.no_grad():
+                if args.param == "pixels":
+                    if args.langevin_sigma > 0:
+                        sigma_t = args.langevin_sigma * math.sqrt(max(sched.get_last_lr()[0], 0.0) / args.lr)
+                        param.add_(torch.randn(param.shape, generator=noise_gen, device=device) * sigma_t)
+                        record["langevin_sigma"] = round(sigma_t, 6)
+                    param.clamp_(0, 1)
+                elif args.param == "lowres":  # keep δ inside the reachable range so clamped pixels do not accumulate dead residual
+                    lo = F.interpolate(-init01, size=args.lowres_size, mode="area")
+                    param.copy_(torch.maximum(torch.minimum(param, lo + 1), lo))
+            if probs is not None:
+                ent = -(probs * probs.clamp_min(1e-12).log()).sum(1)
+                record |= {"label_entropy": round(ent.mean().item(), 4),
+                           "own_class_prob": round(probs.gather(1, labels[:, None]).mean().item(), 4),
+                           "argmax_changed": int((probs.argmax(1) != labels).sum().item())}
+            record |= {"adam_eps": eps, "outer_loss": outer_loss, "grad_norm": grad_norm, "lr": sched.get_last_lr()[0],
+                       "sec": round(time.time() - t0, 2), "mem_gb": round(torch.cuda.max_memory_allocated() / 2**30, 1)}
+            log.write(json.dumps(record) + "\n")
+            log.flush()
+            if it % 10 == 0:
+                print(json.dumps(record), flush=True)
+
+    if not args.no_final_eval:
+        result = evaluate_candidate(args.out / "images", args.out / "eval")
+        print(json.dumps({k: v for k, v in result.items() if k != "history"}), flush=True)
+
+
+if __name__ == "__main__":
+    main()

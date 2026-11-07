@@ -24,6 +24,18 @@ score = 0.5·test accuracy + 0.5·(1 − ln n_train / ln 18900).
 4. Smoke check: `uv run python scripts/build_dataset_overview.py` (~2 min on GPU first time) →
    `outputs/dataset_overview/index.html` (interactive EDA page; images load via an `img` symlink to the data).
 
+## Research goal (HARD CONSTRAINT, user 2026-11-06)
+
+"The goal of the challenge goes beyond simply optimizing a solution for a specific network architecture or set of
+conditions - it is about research! Once the challenge is over, the idea is to conduct further experiments (eg. varying
+network architectures, random seeds, data augmentations, etc), compare the winning approaches against existing methods,
+and use the findings to produce a research paper."
+
+- Every new arm targets sets robust to unseen evaluator seeds, architectures and augmentations. Verdict = mean over
+  evaluator seeds 0–2; seed 42 is context only. The seed-42 leaderboard entry (`foden_v9`) is settled.
+- Default recipe trains against random classifier heads (`--head-pool` / `--head-pool-fresh`), currently `gvardiol_v3`.
+  Do not use seed-42-only recipes (`modric_v7`, `salah_v14`) for new work.
+
 ## Hard rules (from the competition)
 - Evaluation model is fixed: `third_party/challenge_2026_public/baseline.py` (ViT-B/16, `IMAGENET1K_V1`,
   fixed hyperparameters). It is vendored verbatim (commit in `UPSTREAM`) — **never edit it**.
@@ -33,13 +45,41 @@ score = 0.5·test accuracy + 0.5·(1 − ln n_train / ln 18900).
   Header is `filename,label` (host-confirmed on the forum; `sample_submission.csv` wrongly says `filename,class`).
 - Host forum rulings: real training images (as-is or optimised) are allowed; **composites/grids of several
   training images are not**; 64×64 PNG preferred; re-check runs baseline.py with seed 42.
+- **Team rule (user, 2026-10-29; threshold raised 2026-11-05): never submit a set whose local competition score is ≥ 0.81.**
+  Strong sets are held back and revealed only late in the competition; flag them to the user instead.
 - The data is **EuroSAT-RGB** (exact per-class counts). Never use public EuroSAT copies or EuroSAT-fine-tuned
   checkpoints — they contain our test labels. Watch-list in the "Models & datasets" view.
+
+## Run naming (user rule, 2026-11-06; replaces the footballer rule and the global rare-animal rule for this repo)
+- New runs get **self-complete descriptive names**: `<recipe>__<init>[__<change>]` (double underscore between slots,
+  hyphens inside a slot), under `outputs/runs/<name>/`. No footballer or animal names.
+  - recipe: `hpool16k2` = head pool 16, siamese K = 2, ipc 2 + nested 1, 1000 it (the `gvardiol_v3` recipe);
+    new recipes get a new code defined here.
+  - init: `real20`, `noise-gauss20` (`-iseed<k>` = noise drawn with seed k), `shufreal20`, `cov-<dist>20` (coverage-pretrained), `hagn-<dist>20`
+    (head-agnostic pretrained), `cont-real20` (continue from `hpool16k2__real20`'s final 20 images), `rot<K>-gauss20` (from a
+    rotating-classes stage 1).
+  - change (only when one knob differs from the plain recipe): e.g. `rot10-stage1`, `bpool-vit-rn50`, `lr2x`, `it200`, `it500` (500-iteration screening run), `sgld005` (Langevin σ_t = 0.005·sqrt(lr_t/lr) per step), `kick08` (N(0, 0.08²) kick; one at step 0 unless combined), `wr4` (4 cosine warm restarts), `lowres32` (`--param lowres --lowres-size 32`), `pyr` (`--param pyramid`, grids 4/8/16/32/64), `gblur2` (`--grad-blur 2`), `dct16` (`--param dct --dct-keep 16`), `lr4x` (lr × 4),
+    `it2000`, `s2` (distillation seed).
+  - Example: `hpool16k2__cov-gauss20`, `hpool16k2__noise-gauss20__rot10-stage1`.
+- Existing runs (footballer / animal names) keep their names; the journal maps them to configs.
+
+## Status updates while runs are queued (user rule, 2026-10-26)
+- Whenever any experiment is running or queued, post a status update every **5 min** (use **10 min** when runs are
+  long, e.g. > 1 h each), without being asked. Stop when the queue is empty.
+- Format: a table per run with columns step | official val acc | competition score | simulator val acc, then one
+  line per run with state (training / queued / done), current step / total and an ETA.
+- From 2026-10-26 (user): updates every **10 min**; each tick also checks the queue is healthy (runner alive, logs
+  growing, no crash), reads the results, and **pushes what looks worth pushing**: if the user has not given other
+  directions, append follow-up runs to the queue (one change vs the parent, at most 2 auto-added pending) and say so.
+- GPU queue: `scripts/run_queue.sh` pops `<name>\t<command>` lines from `outputs/queue/pending.tsv` (editable while
+  it runs), starts the official-eval watcher per run, logs to `outputs/queue/history.tsv`.
 
 ## Layout
 - `src/landcover/` — library code (`metadata.py`: per-image stats, ViT embeddings, neighbours), page template,
   `research_view.js` + `research_catalogue.json` (papers / models / datasets content), `ideas.json`
   (team idea list; edited live via `scripts/serve_overview.py`).
+- `docs/*.html` — short concept explainers, listed in the catalogue's `explainers`; after adding one run
+  `scripts/make_explainer_thumbs.py` (previews in `docs/thumbs/`) and rebuild the overview.
 - `scripts/` — entry points (`setup_data.sh`, `build_dataset_overview.py`).
 - `third_party/challenge_2026_public/` — official baseline (read-only).
 - `outputs/` — generated artefacts, git-ignored; caches live under `outputs/*/cache`.

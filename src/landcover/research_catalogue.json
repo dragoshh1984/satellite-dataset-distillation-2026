@@ -8,8 +8,9 @@
    "paper": "https://arxiv.org/abs/1811.10959",
    "code": "https://github.com/SsnL/dataset-distillation",
    "sum": "Learn synthetic pixels so a few gradient steps from a fixed init reach good accuracy (bilevel).",
-   "why": "Origin of the problem; assumes from-scratch nets, unlike our fine-tuning.",
+   "why": "Read the method section (~3 pages): fixed init + few fixed steps is exactly our evaluator (seed 42, 5 steps).",
    "tags": [
+    "minimum",
     "foundation"
    ]
   },
@@ -74,6 +75,7 @@
    "sum": "Match early (easy) trajectories at low IPC, late ones at high IPC.",
    "why": "Lesson for tiny n: target easy, prototypical patterns.",
    "tags": [
+    "minimum",
     "matching"
    ]
   },
@@ -86,6 +88,7 @@
    "sum": "Distribution matching with a learned characteristic-function discrepancy.",
    "why": "Stronger DM loss; cheap on frozen ViT features.",
    "tags": [
+    "minimum",
     "matching"
    ]
   },
@@ -153,6 +156,7 @@
    "sum": "With HARD labels only RDED beats random on ImageNet-1K — and strong coresets still beat it.",
    "why": "Our exact regime: hard labels → data quality matters, coresets are strong.",
    "tags": [
+    "minimum",
     "critique",
     "must-read"
    ]
@@ -239,6 +243,7 @@
    "sum": "At tiny budgets pick the most typical point of each cluster in SSL feature space.",
    "why": "Top baseline for 1–10 images per class: k-means on ViT features → densest point.",
    "tags": [
+    "minimum",
     "coreset",
     "must-read"
    ]
@@ -312,6 +317,7 @@
    "sum": "Optimise images so a frozen backbone gives linear-probe gradients matching real data. Beats real images at 1 IPC.",
    "why": "Closest published setup to ours — but linear probe, not full fine-tuning.",
    "tags": [
+    "minimum",
     "pretrained",
     "must-read"
    ]
@@ -389,6 +395,7 @@
    "sum": "SD2+LoRA per dataset, latent k-means prototypes + anchors guide denoising, logit-margin candidate selection.",
    "why": "Only RS-DD paper (UCM/AID/NWPU, not EuroSAT). Its own Table IX: K-means real coreset beats DPD at every IPC (92.4 vs 87.4 @10).",
    "tags": [
+    "minimum",
     "remote-sensing",
     "must-read"
    ]
@@ -1838,6 +1845,33 @@
    "overlap": "contains",
    "align": "l2_eurosat_s1s2 inside — exclude; l3_lcz_s2 / l2_bigearthnet as proxies.",
    "use": "S2 proxy tasks."
+  }
+ ],
+ "explainers": [
+  {
+   "file": "sensing_modalities.html",
+   "title": "RGB · Spectral · SAR · DEM",
+   "desc": "Four kinds of EO data, one line each."
+  },
+  {
+   "file": "temporal_rs.html",
+   "title": "Time in remote sensing",
+   "desc": "Single date, change detection, seasons, time series."
+  },
+  {
+   "file": "rs_tools.html",
+   "title": "GDAL, rasterio & friends",
+   "desc": "What the RS tools do, with code."
+  },
+  {
+   "file": "pos_embed_interp.html",
+   "title": "Image size vs. a pretrained ViT",
+   "desc": "Resize the image or interpolate positions."
+  },
+  {
+   "file": "eurosat_creation.html",
+   "title": "How EuroSAT was made",
+   "desc": "One vineyard patch through the paper's pipeline."
   }
  ]
 }
