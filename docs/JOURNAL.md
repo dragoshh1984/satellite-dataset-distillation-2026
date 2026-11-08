@@ -2024,6 +2024,9 @@ Queue: `griezmann_v3`, `vitinha_v2` (already queued), then these six (≈ 2 h 15
 - 22:25 Added the token-pyramid (VAR / TiTok / FlexTok) notes to the parked pyramid entry, and a new planning section "Latent / feature-map-level distillation" (user idea): prior work GLaD, H-GLaD, LD3M, D4M, HaBa, IDC, FreD; cheapest version = SD-VAE latents 4×8×8; checkpoint provenance to verify. Not queued.
 - 22:30 Latent-distillation idea moved to its own backlog file docs/NEXT_STEPS_latent_distillation.md (user: queue later if experiments run dry); plan keeps a pointer.
 
+## 2026-11-08 — challenge brief updated to the current state
+- `docs/challenge_brief.html` rewritten on top of the 7 Nov push: two new sections, "How the evaluator can be gamed" (what is fixed, how it can be exploited, measured effect, the host's reply in thread 755322, the team's line: recipe = fair, seed-42 random numbers = gaming) and "Where we stand" (reference ladder at n = 10 on seed 42 / unseen seeds 0–2 / panel, six findings, what is queued). Literature section updated from `my-docs/paper_notes.md` (standard vs fixed-start few-step regime). Leaderboard figures are the 5 Nov journal snapshot; runs after the 7 Nov push are not included.
+
 ## 2026-11-08 22:45 — stopped for the night (user: shutdown)
 - Stopped by PID: runner 3515167, `__tilt-hard` distiller (3363192/93/99) at step ~300 of 1000, its watcher
   (3363191/98). Panel lane was idle. GPU back to 1.6 GB (desktop only). No state file (run had no `--state-every`), so

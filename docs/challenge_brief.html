@@ -6,10 +6,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-/* Layout: one reading column (max 860px) with a sticky step index on wide screens. Each step = a numbered section; every claim carries a source chip. */
+/* Layout: one reading column (max 880px) with a sticky section index on wide screens. Plain lead sentence per section, then facts with source chips. */
 :root {
   --bg: #f4f6f4; --panel: #ffffff; --fg: #15201d; --fg2: #4a5752; --muted: #6e7a75; --rule: #d9dfdb;
-  --accent: #1d6a86; --accent-soft: #dcecf1;
+  --accent: #1d6a86; --accent-soft: #dcecf1; --hl: #a8701c; --hl-soft: #f5ead8;
   --good: #1f7a3a; --good-soft: #e1f1e5; --bad: #b23a34; --bad-soft: #f7e3e1; --warn: #8a6410; --warn-soft: #f6edd6;
   --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
   --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
@@ -18,30 +18,32 @@
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #101614; --panel: #18201d; --fg: #e6ece9; --fg2: #b3beb9; --muted: #8b9792; --rule: #2b3632;
-  --accent: #5fb3cf; --accent-soft: #17323b;
+  --accent: #5fb3cf; --accent-soft: #17323b; --hl: #e0a54a; --hl-soft: #33281a;
   --good: #6cc58a; --good-soft: #17301f; --bad: #ef8a83; --bad-soft: #3a1d1b; --warn: #e3bd62; --warn-soft: #33291a; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #101614; --panel: #18201d; --fg: #e6ece9; --fg2: #b3beb9; --muted: #8b9792; --rule: #2b3632;
-  --accent: #5fb3cf; --accent-soft: #17323b;
+  --accent: #5fb3cf; --accent-soft: #17323b; --hl: #e0a54a; --hl-soft: #33281a;
   --good: #6cc58a; --good-soft: #17301f; --bad: #ef8a83; --bad-soft: #3a1d1b; --warn: #e3bd62; --warn-soft: #33291a; color-scheme: dark; }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16.5px; line-height: 1.55; }
-.wrap { max-width: 1140px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 72px;
-  display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 48px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 72px;
+  display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 48px; }
 nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px; }
 nav.toc a { display: grid; grid-template-columns: 22px 1fr; color: var(--fg2); text-decoration: none; padding: 4px 0 4px 10px; border-left: 2px solid var(--rule); }
 nav.toc a span { font-family: var(--f-mono); font-size: 12px; color: var(--muted); padding-top: 1px; }
+nav.toc a.new { color: var(--fg); font-weight: 600; }
 nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); border-left-color: var(--accent); outline: none; }
-main { min-width: 0; max-width: 860px; }
+main { min-width: 0; max-width: 880px; }
 @media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } nav.toc { display: none; } }
 
 h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.15; margin: 0; }
 h1 { font-size: clamp(30px, 5vw, 42px); font-weight: 800; font-stretch: 80%; }
-h2 { font-size: 26px; font-weight: 750; font-stretch: 84%; display: flex; gap: 12px; align-items: baseline; }
+h2 { font-size: 26px; font-weight: 750; font-stretch: 84%; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 h2 .n { font-family: var(--f-mono); font-size: 15px; color: var(--accent); font-weight: 600; }
 h3 { font-size: 17.5px; font-weight: 700; font-stretch: 90%; }
 p { margin: 0; max-width: 68ch; }
+p.lead { font-size: 17.5px; color: var(--fg2); }
 a { color: var(--accent); text-underline-offset: 2px; }
 a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 code, .mono { font-family: var(--f-mono); font-size: .86em; }
@@ -50,16 +52,13 @@ code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; ove
 section { padding-top: 48px; display: grid; gap: 14px; scroll-margin-top: 16px; }
 section > header { border-top: 1px solid var(--rule); padding-top: 14px; display: grid; gap: 6px; }
 .eyebrow { font-family: var(--f-display); font-stretch: 85%; font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.badge-new { font-family: var(--f-display); font-stretch: 88%; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--hl); background: var(--hl-soft); padding: 1px 7px; border-radius: 4px; }
 
-/* source chips */
 .src { display: inline-block; font-family: var(--f-mono); font-size: 11.5px; line-height: 1.5; padding: 0 6px; border-radius: 4px; border: 1px solid var(--rule); color: var(--muted); white-space: nowrap; text-decoration: none; vertical-align: 1px; }
 a.src:hover { color: var(--accent); border-color: var(--accent); }
 .tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 0 6px; border-radius: 4px; vertical-align: 1px; }
-.tag.fact { background: var(--accent-soft); color: var(--accent); }
-.tag.meas { background: var(--good-soft); color: var(--good); }
 .tag.inf { background: var(--warn-soft); color: var(--warn); }
 .tag.hyp { background: var(--bad-soft); color: var(--bad); }
-.key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; color: var(--fg2); }
 
 ol.steps, ul.keys { margin: 0; padding-left: 22px; display: grid; gap: 7px; max-width: 72ch; }
 ol.steps li::marker { font-family: var(--f-mono); color: var(--accent); font-size: .85em; }
@@ -70,6 +69,12 @@ ul.keys li::marker { color: var(--accent); }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 760px) { .two, .three { grid-template-columns: minmax(0, 1fr); } }
 
+.status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.status > div { background: var(--panel); padding: 12px 14px; display: grid; gap: 2px; align-content: start; }
+.status .v { font-family: var(--f-display); font-stretch: 84%; font-weight: 800; font-size: 28px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.status .k { font-size: 13.5px; color: var(--fg2); line-height: 1.35; }
+@media (max-width: 680px) { .status { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 .tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); }
 table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
 th, td { text-align: left; padding: 7px 11px; border-bottom: 1px solid var(--rule); vertical-align: top; }
@@ -77,9 +82,11 @@ tr:last-child td { border-bottom: 0; }
 th { font-family: var(--f-display); font-stretch: 88%; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; background: var(--bg); }
 td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.nw { white-space: nowrap; }
+tr.grp td { background: var(--bg); font-family: var(--f-display); font-stretch: 88%; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding-block: 5px; }
+tr.us td:first-child { box-shadow: inset 3px 0 0 var(--hl); }
+td b.hi { color: var(--hl); }
 
 .formula { font-family: var(--f-mono); font-size: clamp(14px, 2.4vw, 18px); background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; overflow-x: auto; white-space: nowrap; }
-
 .calc { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: center; }
 @media (max-width: 700px) { .calc { grid-template-columns: minmax(0, 1fr); } }
 .calc label { display: grid; gap: 4px; font-size: 14px; color: var(--fg2); }
@@ -93,11 +100,19 @@ td.nw { white-space: nowrap; }
 .pill.ok { background: var(--good-soft); color: var(--good); }
 .pill.no { background: var(--bad-soft); color: var(--bad); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
-
-.dir h3 { color: var(--fg); }
+.note { border-left: 3px solid var(--hl); background: var(--hl-soft); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 15.5px; max-width: 74ch; }
 .dir dl { margin: 0; display: grid; gap: 8px; font-size: 15px; }
 .dir dt { font-family: var(--f-display); font-stretch: 88%; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .dir dd { margin: 0; }
+.line { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .line { grid-template-columns: minmax(0, 1fr); } }
+.line .panel h3 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.reads { display: grid; }
+.reads a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); text-decoration: none; color: var(--fg); }
+.reads a:last-child { border-bottom: 0; }
+.reads a:hover b { color: var(--accent); }
+.reads a span.v { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.reads a span.w { grid-column: 1 / -1; font-size: 14.5px; color: var(--fg2); }
 pre.csv { margin: 0; overflow-x: auto; background: var(--bg); padding: 10px 12px; border-radius: 6px; border: 1px solid var(--rule); font-family: var(--f-mono); font-size: 13.5px; }
 footer { margin-top: 48px; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 13.5px; display: grid; gap: 6px; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
@@ -105,73 +120,62 @@ footer { margin-top: 48px; padding-top: 14px; border-top: 1px solid var(--rule);
 </head><body>
 
 <div class="wrap">
-<nav class="toc" aria-label="Steps">
+<nav class="toc" aria-label="Sections">
   <a href="#task"><span>1</span>The task</a>
   <a href="#score"><span>2</span>The score</a>
   <a href="#eval"><span>3</span>The evaluator</a>
   <a href="#data"><span>4</span>The data</a>
   <a href="#rules"><span>5</span>The rules</a>
-  <a href="#lit"><span>6</span>The literature</a>
-  <a href="#dirs"><span>7</span>Three directions</a>
+  <a href="#gaming" class="new"><span>6</span>Gaming the evaluator</a>
+  <a href="#lit"><span>7</span>The literature</a>
+  <a href="#stand" class="new"><span>8</span>Where we stand</a>
+  <a href="#dirs"><span>9</span>Open directions</a>
 </nav>
 
 <main>
-<div style="display:grid;gap:12px">
-  <div class="eyebrow">Data-Centric Land Cover Classification Challenge 2026 · MVEO @ BMVC 2026</div>
+<div style="display:grid;gap:14px">
+  <div class="eyebrow">Data-Centric Land Cover Classification Challenge 2026 · MVEO @ BMVC 2026 · Team Kakapo</div>
   <h1>Challenge brief</h1>
-  <p>This brief covers the problem, the data, what the literature reports, and three directions. It does not propose a solution. Each claim carries a source and a label.</p>
-  <div class="key"><span><span class="tag fact">fact</span> read from code, docs or forum</span><span><span class="tag meas">measured</span> computed on our copy of the data</span><span><span class="tag inf">inferred</span> deduced, not confirmed by the host</span><span><span class="tag hyp">hypothesis</span> untested</span></div>
-  <p class="muted">Links: <a href="https://www.kaggle.com/competitions/data-centric-land-cover-classification-challenge-26" target="_blank" rel="noopener">Kaggle</a> · <a href="https://github.com/mveo/challenge_2026_public/tree/b2c5d0045ed71a618d30dd475abd98f964195bb6" target="_blank" rel="noopener">official code @ b2c5d00</a> · <a href="https://mveo.github.io/challenge.html" target="_blank" rel="noopener">workshop</a> · deadline 15 Nov 2026</p>
+  <p class="lead">Updated 8 Nov 2026, one week before the deadline. Two weeks ago this page only described the problem. It now also covers what two weeks of experiments taught us, how the evaluator can be gamed, and where the team stands.</p>
+  <div class="status">
+    <div><span class="v">4th</span><span class="k">public leaderboard, 0.7995 (5 Nov snapshot; leader 0.8248)</span></div>
+    <div><span class="v">83.2%</span><span class="k">best seed-42 accuracy with 10 images, tuned to the exact evaluator run</span></div>
+    <div><span class="v">59%</span><span class="k">best accuracy on evaluator seeds we never trained on (mean of seeds 0–2)</span></div>
+    <div><span class="v">15 Nov</span><span class="k">deadline. Top teams then hand in their images for the re-check</span></div>
+  </div>
+  <p class="muted">Sources: the repo journal up to your colleague's push of 7 Nov 13:52, the forum, the official code at <a href="https://github.com/mveo/challenge_2026_public/tree/b2c5d0045ed71a618d30dd475abd98f964195bb6" target="_blank" rel="noopener">b2c5d00</a>, and 14 papers read for <code>my-docs/paper_notes.md</code>. Runs that finished after 7 Nov live on the training machine and are not included. Labels: <span class="tag inf">inferred</span> = deduced, not confirmed; <span class="tag hyp">hypothesis</span> = untested.</p>
 </div>
 
 <section id="task">
   <header><h2><span class="n">1</span>The task</h2></header>
-  <p>The organisers fix the model and its training recipe. Competitors control only the training set. The goal is a training set that is both small and good.</p>
+  <p class="lead">The model and its training recipe are fixed. We only choose the training set, and it should be both small and good.</p>
   <ol class="steps">
-    <li>Build a training set of <b>n</b> labelled images, using only <code>train/</code> (18,900 images) and optionally <code>validation/</code> (4,050). <span class="tag fact">fact</span> <span class="src">CLAUDE.md</span></li>
-    <li>Run the official <code>baseline.py train</code> on it, unmodified. It fine-tunes the model, picks the best epoch on the real validation set and writes predictions for the 4,050 test images. <span class="tag fact">fact</span> <a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L119-L172" target="_blank" rel="noopener">baseline.py:119–172</a></li>
-    <li>Add the row <code>__num_train_images__,n</code> by hand. <code>baseline.py</code> writes only the header and the test rows. <span class="tag fact">fact</span> <a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L100-L116" target="_blank" rel="noopener">baseline.py:100–116</a></li>
-    <li>Upload the CSV: header <code>filename,label</code>, 4,050 predictions, 1 sentinel row, 4,052 lines in total. <span class="tag fact">fact</span> <span class="src">forum, CLAUDE.md</span></li>
-    <li>Top teams hand in their images. The host re-runs <code>baseline.py</code> with seed 42 to check the score. <span class="tag fact">fact</span> <span class="src">forum #749047 · #751469 · #743801</span></li>
+    <li>Build <b>n</b> labelled images from <code>train/</code> (18,900) and optionally <code>validation/</code> (4,050). Test images are off limits. <span class="src">CLAUDE.md</span></li>
+    <li>Run the official <code>baseline.py train</code>, unmodified. It fine-tunes the model and writes predictions for the 4,050 test images. <a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L119-L172" target="_blank" rel="noopener">baseline.py:119–172</a></li>
+    <li>Add the row <code>__num_train_images__,n</code> yourself; <code>baseline.py</code> does not write it. Header <code>filename,label</code>, 4,052 lines. <a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L100-L116" target="_blank" rel="noopener">baseline.py:100–116</a></li>
+    <li>After the deadline, top teams hand in their images. The host re-runs <code>baseline.py</code> with seed 42 ("over multiple runs", tolerance a few tenths of a point). <span class="src">forum #749047 · #751469</span></li>
   </ol>
-  <pre class="csv">filename,label
-__num_train_images__,20
-&lt;test_file&gt;.png,class_00
-…  (4,050 prediction rows)</pre>
 </section>
 
 <section id="score">
   <header><h2><span class="n">2</span>The score</h2></header>
   <div class="formula">score = 0.5 · acc + 0.5 · (1 − ln n / ln 18 900)</div>
-  <ol class="steps">
-    <li><b>acc</b> is test accuracy, from 0 to 1. It contributes up to 0.5.</li>
-    <li>The second term is compression. It is 0.5 at n = 1 and 0 at n = 18,900, the full training set.</li>
-    <li>Compression is logarithmic. Halving n always adds 0.5 · ln 2 / ln 18 900 = <b>+0.035</b>, whatever n is.</li>
-    <li>The same +0.035 from accuracy takes <b>+7.0 points</b> (0.035 / 0.5). So halving n is worth giving up 7 points of accuracy.</li>
-    <li>Example: n = 10 at 87% gives 0.435 + 0.383 = 0.818. n = 20 at 94% gives 0.470 + 0.348 = 0.818. The leaderboard top on 24 Oct 2026 was 0.819. <span class="src">research_view.js</span></li>
-  </ol>
-  <div class="tbl"><table>
-    <tr><th class="r">n</th><th class="r">compression term</th><th class="r">score at 80%</th><th class="r">at 90%</th><th class="r">at 95%</th></tr>
-    <tr><td class="r">1</td><td class="r">0.500</td><td class="r">0.900</td><td class="r">0.950</td><td class="r">0.975</td></tr>
-    <tr><td class="r">10</td><td class="r">0.383</td><td class="r">0.783</td><td class="r">0.833</td><td class="r">0.858</td></tr>
-    <tr><td class="r">20</td><td class="r">0.348</td><td class="r">0.748</td><td class="r">0.798</td><td class="r">0.823</td></tr>
-    <tr><td class="r">50</td><td class="r">0.301</td><td class="r">0.701</td><td class="r">0.751</td><td class="r">0.776</td></tr>
-    <tr><td class="r">100</td><td class="r">0.266</td><td class="r">0.666</td><td class="r">0.716</td><td class="r">0.741</td></tr>
-    <tr><td class="r">1,000</td><td class="r">0.149</td><td class="r">0.549</td><td class="r">0.599</td><td class="r">0.624</td></tr>
-    <tr><td class="r">18,900</td><td class="r">0.000</td><td class="r">0.400</td><td class="r">0.450</td><td class="r">0.475</td></tr>
-  </table></div>
-  <p class="muted">n = 1 means a single class gets trained, so its accuracy would be near 10%. With one image per class the practical minimum is n = 10.</p>
+  <ul class="keys">
+    <li>Halving n always adds <b>+0.035</b>, the same as <b>+7 points</b> of accuracy.</li>
+    <li>With one image per class (n = 10) the size term is 0.383, so the score is 0.5 · acc + 0.383.</li>
+    <li>The leader's 0.8248 at n = 10 means about 88.4% test accuracy. Training on all 18,900 images reaches 98.7% but scores only 0.494. <span class="src">JOURNAL 26 Oct, 5 Nov</span></li>
+  </ul>
   <div class="panel calc" aria-label="Score calculator">
     <div style="display:grid;gap:12px">
       <h3>Score calculator</h3>
       <label for="inN">Training images, n
         <span class="ctl"><input id="inNr" type="range" min="0" max="4.2765" step="0.001" value="1" aria-label="n on log scale"><input id="inN" type="number" min="1" max="18900" value="10"></span></label>
       <label for="inA">Test accuracy, %
-        <span class="ctl"><input id="inAr" type="range" min="10" max="100" step="0.1" value="87" aria-label="accuracy"><input id="inA" type="number" min="0" max="100" step="0.1" value="87"></span></label>
+        <span class="ctl"><input id="inAr" type="range" min="10" max="100" step="0.1" value="83.2" aria-label="accuracy"><input id="inA" type="number" min="0" max="100" step="0.1" value="83.2"></span></label>
     </div>
     <div style="display:grid;gap:4px">
       <div class="muted">Score</div>
-      <div class="big" id="outS">0.818</div>
+      <div class="big" id="outS">0.799</div>
       <div class="parts" id="outP"></div>
     </div>
   </div>
@@ -179,86 +183,45 @@ __num_train_images__,20
 
 <section id="eval">
   <header><h2><span class="n">3</span>The evaluator</h2></header>
-  <p>The steps below are what <code>baseline.py</code> does to the submitted images, in order. Line numbers refer to the official repo at commit <code>b2c5d00</code>, which this repo vendors unchanged.</p>
+  <p class="lead">Everything we submit passes through this script. Knowing it in detail turned out to matter more than anything else.</p>
   <div class="tbl"><table>
     <tr><th>#</th><th>stage</th><th>what happens</th><th>source</th></tr>
-    <tr><td>1</td><td class="nw">seed</td><td>Python, NumPy and torch seeded with 42; data order is seeded too</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L122-L124" target="_blank" rel="noopener">:122–124</a> <a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L81-L85" target="_blank" rel="noopener">:81–85</a></td></tr>
-    <tr><td>2</td><td class="nw">load</td><td>each image opened and converted to RGB; any size accepted</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L58" target="_blank" rel="noopener">:58</a></td></tr>
-    <tr><td>3</td><td class="nw">train augment</td><td><code>RandomResizedCrop(224, scale=(0.75, 1.0))</code>, random horizontal and vertical flips, ImageNet normalisation</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L43-L50" target="_blank" rel="noopener">:43–50</a></td></tr>
-    <tr><td>4</td><td class="nw">val / test</td><td>torchvision's <code>IMAGENET1K_V1</code> preset: resize to 256, centre crop 224, normalise</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L42" target="_blank" rel="noopener">:42</a> <span class="src">torchvision preset</span></td></tr>
-    <tr><td>5</td><td class="nw">model</td><td>ViT-B/16 with ImageNet-1K weights; classifier head replaced by a fresh 768→10 linear layer</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L63-L68" target="_blank" rel="noopener">:63–68</a></td></tr>
-    <tr><td>6</td><td class="nw">optimise</td><td>all weights trained: AdamW, lr 3e-5, weight decay 0.05, batch 32, 5 epochs, cosine schedule stepped once per epoch</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L135-L137" target="_blank" rel="noopener">:135–137</a> <a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L194-L202" target="_blank" rel="noopener">:194–202</a></td></tr>
-    <tr><td>7</td><td class="nw">select</td><td>after each epoch, accuracy on the real <code>validation/</code> set; the best epoch is kept</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L158-L167" target="_blank" rel="noopener">:158–167</a></td></tr>
-    <tr><td>8</td><td class="nw">predict</td><td>best checkpoint labels the 4,050 test images</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L169-L172" target="_blank" rel="noopener">:169–172</a></td></tr>
+    <tr><td>1</td><td class="nw">seed</td><td>Python, NumPy, torch and the data loader seeded with 42</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L122-L124" target="_blank" rel="noopener">:122–124</a> <a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L81-L85" target="_blank" rel="noopener">:81–85</a></td></tr>
+    <tr><td>2</td><td class="nw">model</td><td>ViT-B/16 with ImageNet-1K weights; new random 768→10 classifier head</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L63-L68" target="_blank" rel="noopener">:63–68</a></td></tr>
+    <tr><td>3</td><td class="nw">train view</td><td>random crop of 75–100% of the area, resized to 224 px; random horizontal and vertical flips</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L43-L50" target="_blank" rel="noopener">:43–50</a></td></tr>
+    <tr><td>4</td><td class="nw">test view</td><td>resize to 256, centre crop 224</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L42" target="_blank" rel="noopener">:42</a></td></tr>
+    <tr><td>5</td><td class="nw">train</td><td>all weights, AdamW lr 3e-5, weight decay 0.05, batch 32, 5 epochs, cosine schedule per epoch</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L135-L137" target="_blank" rel="noopener">:135–137</a></td></tr>
+    <tr><td>6</td><td class="nw">select</td><td>keep the epoch with the best accuracy on the real validation set</td><td><a class="src" href="https://github.com/mveo/challenge_2026_public/blob/b2c5d0045ed71a618d30dd475abd98f964195bb6/baseline.py#L158-L167" target="_blank" rel="noopener">:158–167</a></td></tr>
   </table></div>
-  <h3>What follows from this</h3>
   <ul class="keys">
-    <li><b>Few weight updates.</b> Updates = 5 × ⌈n / 32⌉. Any n ≤ 32 gets exactly 5; n = 100 gets 20. <span class="tag fact">fact</span></li>
-    <li><b>Small learning rates.</b> Per epoch: 3.0, 2.7, 2.0, 1.0, 0.3 × 10⁻⁵. <span class="tag fact">fact</span> (cosine with T_max = 5)</li>
-    <li><b>Upscaling.</b> A 64 px image is enlarged 3.5× to 224 px. Each 16 px ViT patch then covers about 4.6 original pixels, about 46 m on the ground. <span class="tag fact">fact</span></li>
-    <li><b>Train and test see different framings.</b> Training images are random crops covering 75–100% of the area. Test images are a fixed centre crop covering 224/256 = 87.5% of each side. <span class="tag fact">fact</span></li>
-    <li><b>Crops can remove the class.</b> A narrow river or road near the edge of a tile can fall outside a random crop. The label stays the same. <span class="tag inf">inferred</span></li>
-    <li><b>The validation set is part of the evaluator.</b> It decides which epoch is used, and competitors cannot change it. <span class="tag fact">fact</span></li>
-    <li><b>Code and workshop page disagree.</b> The workshop page says "from scratch"; the code fine-tunes pretrained weights. The code is what the host runs. <span class="tag fact">fact</span></li>
+    <li><b>Five updates in total.</b> Updates = 5 × ⌈n/32⌉, so any n ≤ 32 gets exactly 5, each on the whole set.</li>
+    <li><b>The head barely moves.</b> The learning rates over the 5 steps add up to 9 × 10⁻⁵. The random head stays close to its initial values, so the images have to work with that head. <span class="src">vit_distillation_ideas.md</span></li>
+    <li><b>The run is deterministic.</b> Seed 42 fixes the head, the crops, the flips and the order. For a given image set, the evaluator returns the same number every time. Our local copy reproduces it to within 0.07 points. <span class="src">JOURNAL 29 Oct, 5 Nov</span></li>
+    <li><b>Real data hits a ceiling.</b> Five steps on the gradient of all 18,900 real images reach only 65.9%. The step budget is the bottleneck, not the number of images. <span class="src">JOURNAL 28 Oct</span></li>
   </ul>
 </section>
 
 <section id="data">
   <header><h2><span class="n">4</span>The data</h2></header>
-  <h3>4.1 What the organisers give</h3>
-  <ul class="keys">
-    <li>64×64 RGB PNG images: 18,900 train, 4,050 validation, 4,050 test (unlabelled). <span class="tag fact">fact</span> <span class="src">CLAUDE.md</span></li>
-    <li>10 classes with opaque names, <code>class_00</code> … <code>class_09</code>. Labels must stay strings. <span class="tag fact">fact</span> <span class="src">baseline README</span></li>
-    <li>No metadata, no geo-reference; filenames are SHA-256 hashes. <span class="tag meas">measured</span> <span class="src">overview_template.html</span></li>
-  </ul>
-
-  <h3>4.2 It is EuroSAT-RGB</h3>
-  <p>Per-class totals across train + validation + test match EuroSAT-RGB exactly (27,000 images). The split is exactly 70 / 15 / 15 in every class. <span class="tag inf">inferred</span> <span class="src">JOURNAL 24 Oct</span></p>
-  <p>The class names below assume the anonymised labels follow EuroSAT's alphabetical order. Counts, mean images and a visual check support this; the host has not confirmed it. <span class="tag inf">inferred</span></p>
+  <p class="lead">It is EuroSAT-RGB, re-split 70/15/15: 64×64 Sentinel-2 tiles at 10 m per pixel, from 34 European countries.</p>
   <div class="tbl"><table>
-    <tr><th>label</th><th>likely class</th><th class="r">train</th><th class="r">val</th><th class="r">test</th></tr>
-    <tr><td><code>class_00</code></td><td>AnnualCrop</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td></tr>
-    <tr><td><code>class_01</code></td><td>Forest</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td></tr>
-    <tr><td><code>class_02</code></td><td>HerbaceousVegetation</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td></tr>
-    <tr><td><code>class_03</code></td><td>Highway</td><td class="r">1,750</td><td class="r">375</td><td class="r">375</td></tr>
-    <tr><td><code>class_04</code></td><td>Industrial</td><td class="r">1,750</td><td class="r">375</td><td class="r">375</td></tr>
-    <tr><td><code>class_05</code></td><td>Pasture</td><td class="r">1,400</td><td class="r">300</td><td class="r">300</td></tr>
-    <tr><td><code>class_06</code></td><td>PermanentCrop</td><td class="r">1,750</td><td class="r">375</td><td class="r">375</td></tr>
-    <tr><td><code>class_07</code></td><td>Residential</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td></tr>
-    <tr><td><code>class_08</code></td><td>River</td><td class="r">1,750</td><td class="r">375</td><td class="r">375</td></tr>
-    <tr><td><code>class_09</code></td><td>SeaLake</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td></tr>
+    <tr><th>label</th><th>likely class <span class="tag inf">inferred</span></th><th class="r">train</th><th class="r">val</th><th class="r">test</th><th>notes</th></tr>
+    <tr><td><code>class_00</code></td><td>AnnualCrop</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td><td class="muted">confused with other farmland</td></tr>
+    <tr><td><code>class_01</code></td><td>Forest</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td><td></td></tr>
+    <tr><td><code>class_02</code></td><td>HerbaceousVegetation</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td><td></td></tr>
+    <tr><td><code>class_03</code></td><td>Highway</td><td class="r">1,750</td><td class="r">375</td><td class="r">375</td><td class="muted">least separable (kNN 0.65), thin object</td></tr>
+    <tr><td><code>class_04</code></td><td>Industrial</td><td class="r">1,750</td><td class="r">375</td><td class="r">375</td><td></td></tr>
+    <tr><td><code>class_05</code></td><td>Pasture</td><td class="r">1,400</td><td class="r">300</td><td class="r">300</td><td class="muted">smallest class</td></tr>
+    <tr><td><code>class_06</code></td><td>PermanentCrop</td><td class="r">1,750</td><td class="r">375</td><td class="r">375</td><td class="muted">orchards, vineyards</td></tr>
+    <tr><td><code>class_07</code></td><td>Residential</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td><td></td></tr>
+    <tr><td><code>class_08</code></td><td>River</td><td class="r">1,750</td><td class="r">375</td><td class="r">375</td><td class="muted">least separable (kNN 0.65), mixes with Highway</td></tr>
+    <tr><td><code>class_09</code></td><td>SeaLake</td><td class="r">2,100</td><td class="r">450</td><td class="r">450</td><td class="muted">most near-duplicates (flat water)</td></tr>
   </table></div>
-  <p class="muted">Test counts are EuroSAT totals minus train and validation. Because the split is exact, the test class mix is known even though test labels are not.</p>
-
-  <h3>4.3 How the images were made</h3>
-  <p>From the EuroSAT paper and README. <span class="tag fact">fact</span> <a class="src" href="https://arxiv.org/abs/1709.00029" target="_blank" rel="noopener">Helber et al. 2019</a> <a class="src" href="https://github.com/phelber/EuroSAT" target="_blank" rel="noopener">EuroSAT README</a></p>
-  <ol class="steps">
-    <li>Sentinel-2A scenes, 2015–2017, low cloud, all seasons, one date per tile, 34 European countries.</li>
-    <li>Level L1C: top-of-atmosphere, no atmospheric correction. Haze and colour casts were kept on purpose.</li>
-    <li>Bands B04, B03, B02 (red, green, blue), all at 10 m per pixel. 64 px = 640 × 640 m on the ground.</li>
-    <li>Conversion to 8-bit: <code>gdal -scale 0 2750 1 255</code>. Reflectance above 0.275 saturates at 255.</li>
-    <li>Labels from the Urban Atlas land-use map, checked by hand. The paper's ResNet-50 reaches 98.6% on an 80/20 split.</li>
-  </ol>
-
-  <h3>4.4 What we measured</h3>
-  <p>On all 27,000 images, with frozen ViT-B/16 embeddings from the same weights the evaluator uses. <span class="tag meas">measured</span> <span class="src">JOURNAL 24 Oct</span></p>
-  <div class="tbl"><table>
-    <tr><th>property</th><th>result</th></tr>
-    <tr><td>Darkest pixel per image</td><td>median 35; almost no image reaches 0 (haze floor)</td></tr>
-    <tr><td>Saturation</td><td>27% of images contain a pixel at 255</td></tr>
-    <tr><td>Colour</td><td>blue mean above red mean (top-of-atmosphere haze)</td></tr>
-    <tr><td>Duplicates</td><td>no exact duplicates; near-duplicate pairs (cosine ≥ 0.97) are almost all in <code>class_09</code> (flat water)</td></tr>
-    <tr><td>Class separability</td><td>share of the 10 nearest neighbours with the same label is lowest for <code>class_03</code> and <code>class_08</code>, both 0.65</td></tr>
-    <tr><td>Train vs test shift</td><td>none on hand-crafted features (KS ≤ 0.02)</td></tr>
-  </table></div>
-
-  <h3>4.5 Known issues with EuroSAT</h3>
   <ul class="keys">
-    <li>About 1.6% of images flagged as suspicious: 56 clear label errors, 149 ambiguous. <span class="tag fact">fact</span> <a class="src" href="https://theses.liacs.nl/pdf/2025-2026-ChenHHao.pdf" target="_blank" rel="noopener">Chen 2026 thesis</a></li>
-    <li>A 640 m tile often contains several land uses. River ↔ Highway and SeaLake ↔ Pasture get mixed. <span class="tag fact">fact</span> <span class="src">same thesis</span></li>
-    <li>The paper reports confusion between the farmland classes and between Highway and River. <span class="tag fact">fact</span> <span class="src">Helber et al.</span></li>
-    <li>Highway and River are thin objects covering a small share of the tile. <span class="tag inf">inferred</span></li>
-    <li>The split is random, so neighbouring tiles may sit in both train and test. <span class="tag hyp">hypothesis</span> (unverified)</li>
+    <li><b>Why EuroSAT:</b> the per-class totals match EuroSAT exactly and the split is exactly 70/15/15 per class. So the test class mix is known; test labels are not. <span class="src">JOURNAL 24 Oct</span></li>
+    <li><b>Raw top-of-atmosphere colour:</b> no atmospheric correction. Images carry a haze floor (median darkest pixel 35), a blue cast, and clipping at 255 in 27% of them. <span class="src">measured, JOURNAL 24 Oct</span></li>
+    <li><b>Label noise:</b> about 1.6% of EuroSAT is flagged as wrong or ambiguous, and a 640 m tile often holds several land uses. <a class="src" href="https://theses.liacs.nl/pdf/2025-2026-ChenHHao.pdf" target="_blank" rel="noopener">Chen 2026</a></li>
+    <li><b>No shift</b> between train and test on simple image statistics (KS ≤ 0.02).</li>
   </ul>
 </section>
 
@@ -266,95 +229,159 @@ __num_train_images__,20
   <header><h2><span class="n">5</span>The rules</h2></header>
   <div class="tbl"><table>
     <tr><th>rule</th><th>status</th><th>source</th></tr>
-    <tr><td>Use training images as they are, or optimised</td><td><span class="pill ok">allowed</span></td><td><span class="src">forum</span></td></tr>
-    <tr><td>Use <code>validation/</code> while building the set</td><td><span class="pill ok">allowed</span></td><td><span class="src">CLAUDE.md</span></td></tr>
-    <tr><td>Submit 64×64 PNG</td><td><span class="pill ok">preferred</span></td><td><span class="src">forum</span></td></tr>
+    <tr><td>Training images, as-is or optimised</td><td><span class="pill ok">allowed</span></td><td><span class="src">forum</span></td></tr>
+    <tr><td>Using <code>validation/</code> while building the set</td><td><span class="pill ok">allowed</span></td><td><span class="src">CLAUDE.md</span></td></tr>
+    <tr><td>64×64 PNG (larger images need a scientific reason and lose priority in the checks)</td><td><span class="pill ok">preferred</span></td><td><span class="src">forum #752811</span></td></tr>
     <tr><td>Grids or composites of several training images</td><td><span class="pill no">banned</span></td><td><span class="src">forum</span></td></tr>
-    <tr><td>Test images or test features anywhere in the pipeline</td><td><span class="pill no">banned</span></td><td><span class="src">CLAUDE.md</span></td></tr>
+    <tr><td>Test images, test features, public EuroSAT copies or EuroSAT-fine-tuned models</td><td><span class="pill no">banned</span></td><td><span class="src">CLAUDE.md</span></td></tr>
     <tr><td>Changing the model or hyperparameters</td><td><span class="pill no">banned</span></td><td><span class="src">baseline README</span></td></tr>
-    <tr><td>Public EuroSAT copies or EuroSAT-fine-tuned checkpoints (they include our test labels)</td><td><span class="pill no">banned</span></td><td><span class="src">CLAUDE.md</span></td></tr>
-    <tr><td>External real images</td><td><span class="pill warn">not ruled on</span></td><td><span class="src">forum</span></td></tr>
+    <tr><td>Optimising for the exact seed-42 run</td><td><span class="pill warn">not ruled on</span></td><td><span class="src">forum #755322</span></td></tr>
+    <tr><td>Replacing "5 epochs" by about 3,000 fixed steps (floated by the host)</td><td><span class="pill warn">open</span></td><td><span class="src">forum #752384</span></td></tr>
   </table></div>
-  <p class="muted">Forum threads: <a href="https://www.kaggle.com/competitions/data-centric-land-cover-classification-challenge-26/discussion/749047" target="_blank" rel="noopener">#749047</a>, <a href="https://www.kaggle.com/competitions/data-centric-land-cover-classification-challenge-26/discussion/751469" target="_blank" rel="noopener">#751469</a>, <a href="https://www.kaggle.com/competitions/data-centric-land-cover-classification-challenge-26/discussion/743801" target="_blank" rel="noopener">#743801</a>. EuroSAT also appears inside GEO-Bench, Copernicus-Bench, SkyScript and torchgeo/timm/Hugging Face repacks.</p>
+  <p class="muted">If the 3,000-step change were adopted, a 10-image set would get 3,000 updates instead of 5, and every result below would need redoing. No ruling as of the last journal entry.</p>
+</section>
+
+<section id="gaming">
+  <header><h2><span class="n">6</span>How the evaluator can be gamed <span class="badge-new">new</span></h2></header>
+  <p class="lead">Because the evaluation is a fixed, deterministic run, images can be fitted to that one run instead of to the task. Your colleague's experiments confirm this works, and they show how badly such sets fail elsewhere.</p>
+  <div class="tbl"><table>
+    <tr><th>what is fixed</th><th>how it can be used</th><th>measured effect</th></tr>
+    <tr><td>The 5-step training run</td><td>Optimise pixels by back-propagating through a copy of the exact run (Wang et al. 2018, fixed initialisation)</td><td>random real 30.3% → <b>72–75%</b> at n = 10</td></tr>
+    <tr><td>Seed 42's random head</td><td>The images learn to work with that one head, since the head barely moves</td><td>on seeds 0–2 every such set drops <b>27–37 points</b></td></tr>
+    <tr><td>Seed 42's 50 crops and flips</td><td>Recover the exact crop boxes with probe images, then optimise for those crops only</td><td><b>+10 points</b> (71.4 → 81.5); with different crops the same set falls to <b>42.2%</b></td></tr>
+    <tr><td>The validation set picks the epoch</td><td>Legal to use in distillation, but tuning on it biases the selection</td><td class="muted">no clean measurement yet</td></tr>
+  </table></div>
+  <p class="muted">Sources: JOURNAL 26 Oct (<code>olm</code>, <code>mbappe</code>), 29 Oct (<code>foden</code>, workers-0 check), 1 Nov (<code>seed_sweep</code>).</p>
+  <div class="line">
+    <div class="panel">
+      <h3>What the host said <span class="src">forum #755322, 5 Nov</span></h3>
+      <p>No yes or no. "The goal of the challenge goes beyond simply optimizing a solution for a specific network architecture or set of conditions — it is about research!" After the challenge the host plans to vary architectures, seeds and augmentations, compare the winning approaches with existing methods, and turn the findings into a research paper.</p>
+    </div>
+    <div class="panel">
+      <h3>Where the team draws the line</h3>
+      <p><b>Fair:</b> using the evaluator's <i>recipe</i>: architecture, optimiser, schedule, step count, crop range.</p>
+      <p><b>Gaming:</b> using its <i>random numbers</i>: seed 42's head, crops and order.</p>
+      <p>The leaderboard entry (exact-crop, 0.7995) is settled. Since 6 Nov all new work targets robustness: the verdict is the mean over unseen seeds plus other architectures, and seed 42 is context only. <span class="src">CLAUDE.md</span></p>
+    </div>
+  </div>
+  <div class="note">The tension in one line: our best leaderboard set is the one that would collapse in the host's planned follow-up study (81.5% → 44.6% on other seeds). Our most robust set scores only 0.648 on the leaderboard.</div>
 </section>
 
 <section id="lit">
-  <header><h2><span class="n">6</span>The literature</h2></header>
-  <h3>6.1 Terms</h3>
+  <header><h2><span class="n">7</span>The literature</h2></header>
+  <p class="lead">The papers split into two regimes, and the challenge sits in the less common one. That explains both our results and the gaming question.</p>
+  <div class="two">
+    <div class="panel">
+      <h3>Standard regime</h3>
+      <p class="muted">Train from scratch, many epochs, hard labels. Most modern papers.</p>
+      <ul class="keys">
+        <li>Real images that are typical or easy are the bar. Most synthesis methods do not clear it.</li>
+        <li>ImageNet-1K, 10 per class, hard labels: random 5.1%, SRe2L 2.8%, RDED 14.3% <span class="src">Hard Truths</span></li>
+        <li>Remote sensing at 10 per class: real k-means coreset 92.4% vs diffusion 87.4% <span class="src">DPD Table IX</span></li>
+        <li>Newest confirmation (3 Nov): state-of-the-art distillation is at best equal to coresets, at much higher cost <span class="src">Mittal et al.</span></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Fixed-start, few-step regime (ours)</h3>
+      <p class="muted">Pretrained start, a handful of updates, fixed seed.</p>
+      <ul class="keys">
+        <li>Optimising through the exact run is very strong. A pretrained AlexNet fine-tuned on 1 image per class reaches 70.8% on PASCAL vs 19.4% for random real images <span class="src">Wang 2018, Table 3</span></li>
+        <li>The gain shrinks sharply once the starting weights change <span class="src">Wang 2018</span></li>
+        <li>Distilled data mostly encodes <i>early training dynamics</i> and does not substitute real data outside its setting <span class="src">Yang et al. 2024</span></li>
+      </ul>
+    </div>
+  </div>
   <ul class="keys">
-    <li><b>Dataset distillation</b>: produce a small, often synthetic, training set that trains a model almost as well as the full set. <a class="src" href="https://arxiv.org/abs/1811.10959" target="_blank" rel="noopener">Wang et al. 2018</a></li>
-    <li><b>Coreset selection</b>: the same goal, but using a subset of real images.</li>
-    <li><b>Knowledge distillation</b> is a different thing: a large teacher model trains a smaller student model.</li>
-    <li><b>IPC</b>: images per class. Our n = 10 × IPC with a balanced set.</li>
-    <li><b>Hard vs soft labels</b>: one class per image vs a probability vector from a teacher. Our evaluator takes hard labels only.</li>
+    <li><b>Closest method:</b> Linear Gradient Matching distils for frozen pretrained backbones. Plain matching overfits into adversarial-looking patterns. Three fixes make images transfer across backbones: a multi-scale pixel parametrisation, a decorrelated colour space, and augmentation inside the loop.</li>
+    <li><b>Reporting:</b> many published gains come from evaluation add-ons such as soft labels and strong augmentation, not from the images themselves. Report gain over random real images under several evaluation variants. <span class="src">DD-Ranking · RD3</span></li>
+    <li><b>Gaps:</b> we found no paper on hard-label distillation for <i>full</i> fine-tuning of a pretrained ViT, and none on EuroSAT.</li>
   </ul>
+  <div class="panel">
+    <h3>Key papers</h3>
+    <div class="reads">
+      <a href="https://arxiv.org/abs/1811.10959" target="_blank" rel="noopener"><b>Dataset Distillation (Wang et al.)</b><span class="v">arXiv 2018</span><span class="w">The fixed-start, few-step setting we are in. Shows both the power and the non-transfer.</span></a>
+      <a href="https://arxiv.org/abs/2604.18811" target="_blank" rel="noopener"><b>Rethinking DD: Hard Truths about Soft Labels</b><span class="v">CVPR 2026</span><span class="w">With hard labels, data quality decides and easy samples win at small budgets.</span></a>
+      <a href="https://arxiv.org/abs/2511.16674" target="_blank" rel="noopener"><b>Linear Gradient Matching</b><span class="v">NeurIPS 2025</span><span class="w">Evaluator-aware but regularised so the images transfer. The template for robustness.</span></a>
+      <a href="https://arxiv.org/abs/2406.04284" target="_blank" rel="noopener"><b>What is Dataset Distillation Learning?</b><span class="v">ICML 2024</span><span class="w">Why distilled sets fail outside the setting they were made for.</span></a>
+      <a href="https://arxiv.org/abs/2202.02794" target="_blank" rel="noopener"><b>TypiClust</b><span class="v">ICML 2022</span><span class="w">At tiny budgets pick typical points. The standard real-image baseline.</span></a>
+      <a href="https://arxiv.org/abs/2601.15829" target="_blank" rel="noopener"><b>DPD: remote-sensing distillation</b><span class="v">TGRS 2026</span><span class="w">The only RS distillation paper. Its own coreset beats it.</span></a>
+      <a href="https://arxiv.org/abs/2606.18209" target="_blank" rel="noopener"><b>Do Distilled Sets Outperform Coresets?</b><span class="v">NeurIPS 2026 D&amp;B</span><span class="w">Independent confirmation of Hard Truths, updated last week.</span></a>
+      <a href="https://arxiv.org/abs/2505.13300" target="_blank" rel="noopener"><b>DD-Ranking</b><span class="v">NeurIPS 2026</span><span class="w">How to report distillation results honestly.</span></a>
+      <a href="https://arxiv.org/abs/2312.05327" target="_blank" rel="noopener"><b>Better, Not Just More</b><span class="v">IEEE GRSM 2024</span><span class="w">The organisers' own position paper on data-centric Earth observation: quality and robustness over quantity.</span></a>
+    </div>
+  </div>
+</section>
 
-  <h3>6.2 Method families</h3>
+<section id="stand">
+  <header><h2><span class="n">8</span>Where we stand <span class="badge-new">new</span></h2></header>
+  <p class="lead">In two weeks the team went from 30% (random real images) to 83% at n = 10 on the official run. Then they measured what that number is worth outside seed 42 and switched focus to robustness.</p>
   <div class="tbl"><table>
-    <tr><th>family</th><th>how it works</th><th>key papers</th></tr>
-    <tr><td class="nw">Selection</td><td>pick real images that are typical or that cover the data, usually in a feature space</td><td>TypiClust (ICML'22), k-center, herding</td></tr>
-    <tr><td class="nw">Gradient matching</td><td>optimise pixels so a network's gradients on them match those on real data</td><td>DC (ICLR'21)</td></tr>
-    <tr><td class="nw">Distribution matching</td><td>optimise pixels so their feature statistics match real data per class</td><td>DM (WACV'23)</td></tr>
-    <tr><td class="nw">Trajectory matching</td><td>optimise pixels so a short training run on them reaches the weights of a long run on real data</td><td>MTT (CVPR'22)</td></tr>
-    <tr><td class="nw">Teacher + relabel</td><td>train a teacher, recover images from it, use its soft labels</td><td>SRe2L (2023), RDED</td></tr>
-    <tr><td class="nw">Generative</td><td>sample from a diffusion model guided toward class prototypes, then select</td><td>DPD (TGRS'26), LGD (CVPR'26), D4M</td></tr>
+    <tr><th>set (n = 10)</th><th class="r">seed 42</th><th class="r">unseen seeds 0–2</th><th class="r">other archs</th><th class="r">score</th></tr>
+    <tr class="grp"><td colspan="5">real images, no optimisation</td></tr>
+    <tr><td>random, 1 per class (5 draws)</td><td class="r">30.3</td><td class="r">–</td><td class="r">–</td><td class="r">0.535</td></tr>
+    <tr><td>most typical per class (TypiClust-style)</td><td class="r">36.6</td><td class="r">–</td><td class="r">–</td><td class="r">0.566</td></tr>
+    <tr><td>published methods as-is: SRe2L · RDED · CAD-Prune</td><td class="r">11.2 · 38.9 · 40.7</td><td class="r">–</td><td class="r">–</td><td class="r">≤ 0.587</td></tr>
+    <tr><td>picked by searching with the evaluator</td><td class="r">47.1</td><td class="r">–</td><td class="r">47.9</td><td class="r">0.619</td></tr>
+    <tr class="grp"><td colspan="5">optimised images</td></tr>
+    <tr><td>reference: 5 steps on the full real gradient</td><td class="r">65.9</td><td class="r">–</td><td class="r">–</td><td class="r">0.713</td></tr>
+    <tr class="us"><td>seed-42 head, random crops (<code>modric_v7</code>)</td><td class="r">74.7</td><td class="r">47.6</td><td class="r">50.2</td><td class="r">0.757</td></tr>
+    <tr class="us"><td>seed-42 head, exact crops (<code>foden_v9</code>, on the leaderboard)</td><td class="r"><b class="hi">83.2</b></td><td class="r">44.6*</td><td class="r">48.4</td><td class="r"><b class="hi">0.799</b></td></tr>
+    <tr class="us"><td>pool of random heads (<code>gvardiol_v3</code>, current base)</td><td class="r">53.0</td><td class="r"><b class="hi">59.2</b></td><td class="r"><b class="hi">54.5</b></td><td class="r">0.648</td></tr>
+    <tr class="us"><td>random heads + seed-42 anchor (<code>gvardiol_v4</code>)</td><td class="r">68.0</td><td class="r">58.8</td><td class="r">53.9</td><td class="r">0.723</td></tr>
   </table></div>
+  <p class="muted">Official validation accuracy (%), one distillation seed each. "Other archs" = mean over ResNet-50, ConvNeXt-T and Swin-T × seeds 0–2, with per-architecture learning rates fixed on undistilled images. *Unseen-seed number measured on <code>foden</code> (81.5% at seed 42), not on <code>foden_v9</code>. Local validation tracks Kaggle public within about 0.003. <span class="src">JOURNAL 26 Oct – 7 Nov</span></p>
 
-  <h3>6.3 Reported results relevant to our setting</h3>
-  <p>Numbers come from each paper's own setup. They are not predictions for this challenge.</p>
-  <div class="tbl"><table>
-    <tr><th>finding</th><th>source</th></tr>
-    <tr><td>With hard labels, strong coresets beat most distillation methods on ImageNet-1K. Of the distillation methods, only RDED beats random selection.</td><td><a class="src" href="https://arxiv.org/abs/2604.18811" target="_blank" rel="noopener">Hard Truths, CVPR'26</a></td></tr>
-    <tr><td>Remote sensing (UC Merced): a k-means real coreset scores 83.7 / 92.4 at 5 / 10 IPC; the paper's diffusion method scores 80.1 / 87.4.</td><td><a class="src" href="https://arxiv.org/abs/2601.15829" target="_blank" rel="noopener">DPD Table IX, TGRS'26</a></td></tr>
-    <tr><td>EuroSAT: 500 synthetic images per class reach 85.4%; 16 real images per class reach 93.5%.</td><td><span class="src">DataDream</span></td></tr>
-    <tr><td>With hard labels, random crops can cut away the part of the image that carries the class.</td><td><a class="src" href="https://arxiv.org/abs/2512.15647" target="_blank" rel="noopener">HALD, ICML'26</a></td></tr>
-    <tr><td>Distillation for frozen pretrained encoders with a linear head works. These methods do not fine-tune the encoder, unlike our evaluator.</td><td><a class="src" href="https://arxiv.org/abs/2511.16674" target="_blank" rel="noopener">LGM, NeurIPS'25</a> <a class="src" href="https://arxiv.org/abs/2605.07194" target="_blank" rel="noopener">CLP-DD</a> <a class="src" href="https://arxiv.org/abs/2602.05391" target="_blank" rel="noopener">SFM</a></td></tr>
-    <tr><td>Adding only images that teach the current set something new reduces redundancy.</td><td><a class="src" href="https://arxiv.org/abs/2604.00519" target="_blank" rel="noopener">LGD, CVPR'26</a></td></tr>
-    <tr><td>Results vary a lot with IPC; a method that works at one budget may not at another.</td><td><span class="src">Utility Boundary, ICML'26</span></td></tr>
-  </table></div>
-  <h3>6.4 Gaps</h3>
+  <h3>What we learned</h3>
+  <ol class="steps">
+    <li><b>Optimising through the run works.</b> Distillation through a copy of the evaluator beats every real-image selection, and beats the full real gradient by 9 points.</li>
+    <li><b>Most of that gain belongs to seed 42.</b> On unseen seeds, sets trained against the seed-42 head fall to 45–48%. Exact-crop sets fall furthest.</li>
+    <li><b>Random heads buy robustness.</b> Training against a pool of 16 random heads raises unseen-seed accuracy to 59%. The cost is seed 42: it drops to 53%, or 68% with one branch anchored to the seed-42 head.</li>
+    <li><b>It transfers to some architectures.</b> Compared with undistilled images: ConvNeXt-T +9.5, Swin-T +17.0, ResNet-50 −5.4 (a BatchNorm network training on a 10-image batch).</li>
+    <li><b>Correctly labelled real starts matter.</b> Starting from real images is worth about 4 points over noise. Real images with shuffled labels do no better than noise.</li>
+    <li><b>Shaking the images loses.</b> Warm restarts, Langevin noise and random kicks all hurt on unseen seeds, by 0.6 to 9 points.</li>
+  </ol>
+  <h3>What is running</h3>
   <ul class="keys">
-    <li>We found no paper on distillation for <b>full fine-tuning</b> of a pretrained ViT with hard labels, which is exactly this evaluator. <span class="src">research_catalogue.json, 58 papers</span></li>
-    <li>DPD is the only remote-sensing distillation paper found. It uses UC Merced, AID and NWPU, not EuroSAT.</li>
-    <li>Most satellite image generators are trained on 0.3–2 m imagery. EuroSAT is 10 m. Text2Earth, TerraMind and COP-GEN are the closest matches.</li>
-    <li>We found no earlier edition of this challenge and no published winning solutions.</li>
+    <li>Image parametrisations that favour coarse structure over pixel noise: a multi-scale pyramid, low-frequency DCT, blurred gradients. These are LGM's main robustness lever. Queued 7 Nov, results not in the repo yet.</li>
+    <li>Starting points that need no labelled real image: coverage-pretrained noise (+3.5 over plain noise so far), rotating classes, a head-agnostic start.</li>
+    <li>Literature-based bar for a robust 10-image set: 60% conservative, 66% central, 73% optimistic. Today's best, 59%, sits just under the conservative bar. <span class="src">SOTA_bar_robust_2026-11-05.md</span></li>
   </ul>
 </section>
 
 <section id="dirs">
-  <header><h2><span class="n">7</span>Three directions</h2></header>
-  <p>These follow the three ways of producing the images. They are not mutually exclusive and none has been tested here.</p>
+  <header><h2><span class="n">9</span>Open directions</h2></header>
+  <p class="lead">The open problem has shifted. It is no longer how to score high on seed 42. It is how to keep most of that gain when seed, crops or architecture change.</p>
   <div class="three">
     <div class="panel dir">
-      <h3>A · Select real images</h3>
+      <h3>A · Optimise for the distribution</h3>
       <dl>
-        <dt>Idea</dt><dd>Choose a few real training images per class, e.g. the most typical ones or a set that covers each class's variety.</dd>
-        <dt>Literature</dt><dd>The strongest reported approach with hard labels at small IPC (Hard Truths, DPD Table IX).</dd>
-        <dt>Open questions</dt><dd>Which feature space to select in. How many images per class. Whether to avoid the ambiguous and mislabelled images.</dd>
+        <dt>Idea</dt><dd>Average the objective over many heads, crops and possibly backbones, so no single random draw is fitted.</dd>
+        <dt>Evidence</dt><dd>The head pool lifts unseen seeds from 45–48% to 59%. Wang 2018: training over a distribution of starts recovers 68–82% of the fixed-start gain.</dd>
+        <dt>Open</dt><dd>How much seed-42 accuracy must be given up. Whether a backbone pool fixes the ResNet-50 loss.</dd>
       </dl>
     </div>
     <div class="panel dir">
-      <h3>B · Optimise the pixels</h3>
+      <h3>B · Constrain what images can become</h3>
       <dl>
-        <dt>Idea</dt><dd>Start from real images and change their pixels so they teach the evaluator more: match features, gradients or training trajectories.</dd>
-        <dt>Literature</dt><dd>Established on small benchmarks (DC, DM, MTT). For pretrained encoders, only linear-probe versions exist (LGM).</dd>
-        <dt>Open questions</dt><dd>Whether gains survive full fine-tuning and random crops. With n ≤ 32 the evaluator runs just 5 updates, so optimising through the whole run may be affordable <span class="tag hyp">hypothesis</span>.</dd>
+        <dt>Idea</dt><dd>Restrict the pixels to coarse, realistic changes (multi-scale, low-frequency, decorrelated colour, real-image anchor) so they cannot turn into adversarial noise.</dd>
+        <dt>Evidence</dt><dd>LGM's biggest cross-model lever. Our real start is worth about 4 points and shuffled labels erase it.</dd>
+        <dt>Open</dt><dd>The arms queued 7 Nov answer the first question. Keeping the haze and clipping of raw L1C data is untested <span class="tag hyp">hypothesis</span>.</dd>
       </dl>
     </div>
     <div class="panel dir">
-      <h3>C · Generate new images</h3>
+      <h3>C · Measure and explain</h3>
       <dl>
-        <dt>Idea</dt><dd>Sample candidates from a diffusion model, guided toward class prototypes, and keep the ones that train the evaluator best.</dd>
-        <dt>Literature</dt><dd>The most active area in 2025–26 (DPD, LGD, DMGD, CoDA), mostly reported with soft labels on ImageNet.</dd>
-        <dt>Open questions</dt><dd>The resolution gap (10 m vs 0.3–2 m). Reproducing the haze, colour cast and clipping of L1C data. Synthetic EuroSAT has so far trailed real images (DataDream).</dd>
+        <dt>Idea</dt><dd>Turn the gap between seed 42 and unseen seeds into the paper's finding: what fixed-start distillation buys, what it costs, and which images carry the signal.</dd>
+        <dt>Evidence</dt><dd>No paper covers full fine-tuning of a pretrained ViT with hard labels. The host's follow-up study will vary exactly these factors.</dd>
+        <dt>Open</dt><dd>Repeat runs with more distillation seeds; currently one seed each. Report gain over random real images, DD-Ranking style.</dd>
       </dl>
     </div>
   </div>
 </section>
 
 <footer>
-  <span>Sources in this repo: <code>CLAUDE.md</code>, <code>docs/JOURNAL.md</code>, <code>third_party/challenge_2026_public/</code>, <code>src/landcover/research_catalogue.json</code>, <code>src/landcover/research_view.js</code>, <code>src/landcover/overview_template.html</code>, and the two literature-review PDFs in <code>docs/</code>.</span>
-  <span>Team Kakapo · compiled 24 Oct 2026.</span>
+  <span>Sources: <code>docs/JOURNAL.md</code> (to 7 Nov), <code>docs/NEXT_STEPS_research_robustness.md</code>, <code>docs/research/SOTA_bar_robust_2026-11-05.md</code>, <code>my-docs/paper_notes.md</code>, <code>CLAUDE.md</code>, the official baseline at b2c5d00, and the Kaggle forum threads cited.</span>
+  <span>Team Kakapo · first version 24 Oct 2026 · updated 8 Nov 2026.</span>
 </footer>
 </main>
 </div>
@@ -366,9 +393,10 @@ __num_train_images__,20
   const oS = document.getElementById("outS"), oP = document.getElementById("outP");
   function calc() {
     const n = Math.min(18900, Math.max(1, Math.round(+nI.value || 1))), a = Math.min(100, Math.max(0, +aI.value || 0)) / 100;
-    const ea = 0.5 * a, ee = 0.5 * (1 - Math.log(n) / LN);
-    oS.textContent = (ea + ee).toFixed(3);
-    oP.innerHTML = `${ea.toFixed(3)} from accuracy + ${ee.toFixed(3)} from compression<br>${5 * Math.ceil(n / 32)} weight updates during evaluation`;
+    const ea = 0.5 * a, ee = 0.5 * (1 - Math.log(n) / LN), s = ea + ee;
+    oS.textContent = s.toFixed(3);
+    oP.innerHTML = `${ea.toFixed(3)} from accuracy + ${ee.toFixed(3)} from size<br>${5 * Math.ceil(n / 32)} weight updates during evaluation<br>` +
+      (s >= 0.8248 ? "at or above the 5 Nov leader (0.8248)" : `${(0.8248 - s).toFixed(3)} below the 5 Nov leader (0.8248)`);
   }
   nR.addEventListener("input", () => { nI.value = Math.round(10 ** +nR.value); calc(); });
   nI.addEventListener("input", () => { nR.value = Math.log10(Math.max(1, +nI.value || 1)); calc(); });
