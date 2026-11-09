@@ -1,0 +1,17 @@
+{
+  "out": "outputs/runs/kroos_v2",
+  "ipc": 1,
+  "seed": 0,
+  "squeeze_from": "outputs/runs/kroos/squeeze/model.pt",
+  "squeeze_epochs": 50,
+  "squeeze_warmup": 5,
+  "squeeze_lr": 0.2,
+  "squeeze_batch": 256,
+  "recover_iters": 1000,
+  "recover_lr": 0.1,
+  "r_bn": 1.0,
+  "first_bn_multiplier": 10.0,
+  "jitter": 4,
+  "limit_train": 0,
+  "device": "cuda"
+}

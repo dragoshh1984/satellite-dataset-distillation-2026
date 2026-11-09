@@ -1,0 +1,38 @@
+{
+ "set": "none__real10-haaland",
+ "data": "outputs/runs/haaland/selection/eval/eval_data",
+ "arch": "resnet50",
+ "seed": 1,
+ "lr": 0.001,
+ "best_val_acc": 0.2940740740740741,
+ "best_epoch": 5,
+ "sec": 13.5,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3133440017700195,
+   "validation_accuracy": 0.15308641975308643
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.8215423822402954,
+   "validation_accuracy": 0.15012345679012346
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.3005139827728271,
+   "validation_accuracy": 0.19925925925925925
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.8499327898025513,
+   "validation_accuracy": 0.2651851851851852
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.6368468403816223,
+   "validation_accuracy": 0.2940740740740741
+  }
+ ],
+ "n_train": 10
+}

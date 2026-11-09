@@ -1,0 +1,39 @@
+{
+ "set": "modric_v7",
+ "data": "outputs/runs/modric_v7/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "color",
+ "seed": 2,
+ "lr": 3e-05,
+ "best_val_acc": 0.5170370370370371,
+ "best_epoch": 5,
+ "sec": 31.4,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.343698024749756,
+   "validation_accuracy": 0.23950617283950618
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.778865098953247,
+   "validation_accuracy": 0.3520987654320988
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.3294198513031006,
+   "validation_accuracy": 0.4597530864197531
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.1376196146011353,
+   "validation_accuracy": 0.5066666666666667
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.0337824821472168,
+   "validation_accuracy": 0.5170370370370371
+  }
+ ],
+ "n_train": 10
+}

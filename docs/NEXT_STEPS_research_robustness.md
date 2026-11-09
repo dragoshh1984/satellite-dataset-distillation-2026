@@ -111,6 +111,9 @@ A winning recipe arm gets its own noise/real controls and the best init is porte
 
 ## Results
 
+Paper-relevant conclusions drawn from these rows live in `docs/RESEARCH_FINDINGS.md` (F1–F5 so far).
+
+
 Controls: real `hpool16k2__real20` (= `gvardiol_v3`) ViT 59.16 / panel 54.48; undistilled `none__real10` 48.63 / 47.46.
 Δ = ViT mean / panel mean. Single distillation seed each.
 
@@ -124,6 +127,17 @@ Controls: real `hpool16k2__real20` (= `gvardiol_v3`) ViT 59.16 / panel 54.48; un
 | `hpool16k2__real20__it500-sgld005` (SGLD from the start, σ_t = 0.005·sqrt(lr_t/0.01); vs real500) | 50.57 / 55.09 / 59.28 | 54.98 | 24.2 / 64.8 / 62.1 | 50.40 | −0.60 / −1.94 vs real500 | – |
 | `hpool16k2__real20__it500-wr4` (4 cosine warm restarts to lr 0.01, every 125 it; vs real500) | 45.26 / 50.74 / 51.16 | 49.05 | 22.5 / 55.0 / 52.5 | 43.30 | −6.53 / −9.04 vs real500 | – |
 | `hpool16k2__real20__it500-wr4-kick08` (wr4 + N(0, 0.08²) pixel kick at every restart, it 0/125/250/375; vs real500) | 45.11 / 50.10 / 52.05 | 49.09 | 18.7 / 48.0 / 54.0 | 40.27 | −6.49 / −12.07 vs real500 (+0.04 / −3.03 vs wr4) | – |
+| `hpool16k2__noise-gauss20-iseed1` (noise start, init seed 1, 1000 it) | 51.60 / 55.68 / 58.20 | 55.16 | 33.7 / 61.4 / 60.9 | 52.01 | −4.00 / −2.47 | −0.11 / +1.10 |
+| `hpool16k2__noise-gauss20__pyr` (`--param pyramid` 4/8/16/32/64, noise s0, 1000 it) | 53.21 / 55.58 / 57.09 | 55.29 | 33.4 / 57.7 / 60.5 | 50.53 | −3.87 / −3.95 | +0.02 / −0.38 |
+| `hpool16k2__noise-gauss20__gblur2` (`--grad-blur 2`, noise s0, 1000 it) | 48.07 / 51.56 / 48.91 | 49.51 | 20.6 / 54.1 / 51.4 | 42.06 | −9.65 / −12.42 | −5.76 / −8.85 |
+| `hpool16k2__noise-gauss20__wu200` (`--warmup 200`, noise s0, 1000 it) | 51.75 / 54.89 / 58.30 | 54.98 | 33.1 / 57.4 / 61.7 | 50.73 | −4.18 / −3.75 | −0.29 / −0.18 |
+| `hpool16k2__noise-gauss20__pyr-c2f150` (pyramid, levels > 8 frozen < step 150, noise s0, 1000 it) | 52.47 / 54.72 / 57.63 | 54.94 | 32.0 / 55.6 / 62.8 | 50.15 | −4.22 / −4.33 | −0.33 / −0.76 |
+| `hpool16k2__noise-gauss20__rot90e5@500` (rot90 every 5th update, Adam rotated; stopped at step 500 of the 1000-step schedule, user) | 51.09 / 54.64 / 57.14 | 54.29 | 32.9 / 57.1 / 58.8 | 49.59 | – | vs `gvardiol_v11@500` (ViT 53.83, panel 50.94, aug 47.63): +0.46 / −1.35; aug 48.89 (+1.26; ViT+rot90 54.0 vs 50.9, +3.1 on every seed) | |
+| `hpool16k2__noise-gauss20__rot90e5-adamkeep` (rot90 every 5th update, Adam moments NOT rotated; `--stop-at 500`) | 46.99 / 50.81 / 51.21 | 49.67 | 24.6 / 52.1 / 54.9 | 43.85 | – | vs `gvardiol_v11@500` (53.83 / 50.94 / aug 47.63): −4.16 / −7.09; aug 45.17 (−2.46); vs `rot90e5@500`: −4.62 / −5.74 | |
+| `hpool16k2__noise-gauss20__icutmix05` (CutMix between synthetic images inside the simulated evaluator, half of its steps; 1000 steps) | 50.42 / 54.91 / 56.27 | 53.87 | 32.7 / 58.4 / 54.5 | 48.56 | – | vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): −1.40 / −2.35; aug 48.94 (−0.14; ViT+CutMix 44.2 vs 41.4, +2.8) | |
+| `hpool16k2__noise-gauss20__ocutmix-sc05` (same-class CutMix of the real scoring images, half of them; 1000 steps) | 49.68 / 53.83 / 55.58 | 53.03 | 26.5 / 53.8 / 57.8 | 46.01 | – | vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): −2.24 / −4.90; aug 47.43 (−1.65; CutMix evaluator 40.5 vs 41.4) | |
+| `hpool16k2__noise-gauss20__tilt-easy8` (outer batch tilted toward images the head pool agrees on, γ 8, mix 0.25; 1000 steps) | 51.38 / 55.83 / 59.36 | 55.52 | 35.3 / 61.1 / 61.1 | 52.52 | – | vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): +0.25 / +1.61; aug 49.49 (+0.41). Panel gain is all RN50 (+5.9; per seed 36.7/42.0/27.3 vs 26.5/34.8/26.9); ConvNeXt −0.2, Swin −1.0. Best noise-init arm on all three numbers, no win (needs +2). Sim 56.21 vs 56.71 | |
+| `hpool16k2__noise-gauss20__tilt-hard` (outer batch tilted toward images the head pool disagrees on, γ 1, mix 0.5; 1000 steps) | 51.53 / 55.31 / 57.33 | 54.72 | 30.0 / 56.5 / 59.8 | 48.78 | – | vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): −0.55 / −2.13; aug 48.52 (−0.56). ConvNeXt −4.8, Swin −2.3, RN50 +0.6. Opposite of `tilt-easy8` (+1.61 panel): emphasising disputed images hurts transfer. Sim 55.51 vs 56.71 | |
 
 ## Queue reorder (user, 2026-11-07 10:40: "why so many exp with real init?")
 
@@ -154,10 +168,98 @@ parametrisation, NeurIPS 2023), GLaD (generator latent, CVPR 2023, best cross-ar
 pretrained ImageNet GAN), DDiF (neural fields, ICLR 2025). Confound: pyramid steps are ~2.7× larger than pixels.
 Backup `outputs/queue/pending_before_param_arms_2026-11-07.tsv`.
 
+## Memory graph + gradient accumulation (user, 2026-11-07 23:30)
+- Distiller: `--state-every N` (params + Adam + lr schedule + RNG to `states/it_XXXX.pt`), `--stop-at K` (stop without
+  shortening the schedule), `--resume-state` (bit-exact continuation, smoke max |Δ| = 0), `--accum A --accum-until S`.
+  Watcher honours `stop_at`. Analysis: `scripts/analyze_branches.py`.
+- **Stage 0** (queued after `__pyr-c2f150`): `hpool16k2__noise-gauss20__br-s{2,3,4,5}`, 100 steps each (~30 min).
+  Heads 1016–1023 choose, 1024–1031 confirm (head pool uses 1000–1015; 0–2 never used to choose).
+  Pre-registered rule → **stage 1** (continue the best branch from its `it_0100` state to 1000 with full evals) only if
+  the branch chosen on 1016–1023 is also top on 1024–1031 and the confirm spread is ≥ 1.0 points. Otherwise the result
+  is a finding (lock-in is deterministic or branch differences are noise) and the full graph is not built.
+  Caveat: heads choose on the validation split, which is also what ViT eval reports; with 4 branches the selection
+  bias is small but non-zero.
+- **Stage 2** (only after stage 1 wins): the full graph — states from several branches and steps as nodes, branch
+  further from the best nodes (beam search), recombination tested separately.
+- `hpool16k2__noise-gauss20__acc4u100` (queued after the branches): 4-draw accumulation for steps < 100.
+
+## 90° rotation during distillation (user, 2026-11-08 08:20)
+- Steps 0–3 normal; before update 4 rotate all images 90° (counter-clockwise), then updates 5–8 normal, rotate before
+  update 9, and so on (`--rot90-every 5`, 200 rotations in 1000 steps, the images pass all 4 orientations every 20 steps).
+- `hpool16k2__noise-gauss20__rot90e5`: Adam moments rotated with the pixels, so each rotation is a pure change of frame
+  (CPU check: identical to a never-rotated run whose loss sees the rotated image, max |Δ| 0).
+- **Change (user, 10:15):** `__rot90e5` stopped at step 500 and compared at 500 (`@500` sets, control
+  `gvardiol_v11@500` = its `probe500`); `__rot90e5-adamkeep` runs with `--stop-at 500`, right after.
+- `hpool16k2__noise-gauss20__rot90e5-adamkeep`: Adam moments left in place, so for a few steps every pixel is pushed by
+  the momentum of the pixel that used to be there.
+- Why: the evaluator only flips (h + v, so 180° is already covered); 90° is an augmentation no evaluator in the yardstick
+  uses. Aerial images have no "up", so labels are unchanged. Question: does forcing orientation-robust images cost ViT
+  and help the panel? Control `gvardiol_v11`. Queued first, right after the last branch (user, 08:20); `__acc4u100` moved behind them.
+
+## Tilted outer sampling: hard vs easy real images (user, 2026-11-08 08:40)
+- The 512 real images that score each update are drawn with probability tilted by 10-NN frozen-ViT label agreement,
+  within each class (class shares unchanged), loss not re-weighted, so the objective itself shifts (unlike `strata`,
+  which only lowered variance and tied).
+- `__tilt-hard`: ∝ (1 − a) + 0.05, 50 % uniform → P(agreement < 0.5) 0.10 → 0.21, P(agreement = 1) 0.62 → 0.45.
+- `__tilt-easy8`: ∝ a⁸ + 0.05, 25 % uniform → P(agreement = 1) 0.62 → 0.79, P(< 0.5) 0.10 → 0.03 (same size of shift).
+- Literature (DATM, ICLR 2024; PAD, 2024) predicts easy wins at 1–2 images per class. Gate: half of `gvardiol_v11`'s val
+  errors are on agreement-1 images (acc 64.8 there), so both arms have room. Report also val accuracy per agreement band
+  (`outputs/smoke_runs/hard_gate/val_agreement.npy`). Control `gvardiol_v11`. Queued after the rot90 arms.
+
+## Augmentation arms + unseen-augmentation evaluators (user, 2026-11-08 08:55)
+- **Yardstick (c), new:** ViT-B/16 with baseline.py's recipe plus one augmentation it never uses — `rot90`, `color`
+  (ColorJitter 0.3/0.3/0.3/0.05), `cutmix` (α 1, soft targets) — × seeds 0–2 (`eval_cross_arch.py --archs vit_b_16
+  --augs …`, files `vit_b_16-<aug>_s<seed>.json`; panel lane runs them after the main panel). Never used to choose.
+  Smoke on `none__real10` seed 0: 44.4 / 42.3 / 32.1 (plain ViT mean 48.63).
+- `hpool16k2__noise-gauss20__icutmix05`: CutMix between the synthetic images of each simulated-evaluator batch, on half
+  of the inner steps (mixed targets only inside the simulation; stored images and hard labels never mixed — stored
+  composites are ruled out by the host). Own RNG stream, crops/flips identical to the control. CPU check: gradient =
+  direct autograd through the unroll (rel. error 0.0). Control `gvardiol_v11`. Queued after `__tilt-easy8`.
+- `hpool16k2__noise-gauss20__ocutmix-sc05` (user, 09:20): same-class CutMix of the 512 real images that score each
+  update — each real image, with probability 0.5, gets a box (area ~ U(0, 1), uniform centre, clipped; mean pasted area
+  ≈ 0.32 of mixed images) from another train image of its class; labels unchanged, only inside the objective; own RNG.
+  Pressure: the student learned from the images must recognise a class from part of a real image. Queued right after
+  `__icutmix05`.
+- Candidates not built: circular shift by 8 px (half a ViT patch, persistent like rot90), random D4 element, transient
+  colour/scale/cutout, same-class CutMix.
+
+## Stacking rule: a winner modifies the queued arms (user, 2026-11-08 09:25)
+- **Win** (vs the arm's control): ≥ 2.0 on one of (a) ViT mean 0–2, (b) panel mean, (c) unseen-augmentation mean
+  (ViT + rot90 / colour / CutMix), without losing > 1.3 on another. Noise floor ≈ 1.1 (F2), so 2.0 ≈ 2× noise.
+  Judged once the arm's ViT evals and panel are complete (aug evaluators follow in the panel lane).
+- Controls on (c), ViT + rot90 / colour / CutMix → mean: `gvardiol_v11` 52.7 / 53.1 / 41.4 → **49.08**;
+  `gvardiol_v3` 56.0 / 56.0 / 44.6 → 52.19; `none__real10` 46.2 / 43.4 / 40.4 → 43.34.
+- **On a win:** every queued arm that has not started and is compatible gets the winning change added (name
+  `<recipe>__<init>__<winner>-<change>`, e.g. `__rot90e5-tilt-easy8`), and its control becomes the winning run.
+  The winner's own pending replicate (if any) is left as is. The edit is logged in JOURNAL with a queue backup.
+- **Compatibility:** `rot90e5[-adamkeep]` needs `--param pixels` (not `dct16-lr4x`, `pyr*`); `tilt-hard` and
+  `tilt-easy8` exclude each other (take the winner); `icutmix05`, `ocutmix-sc05`, `acc4u100` combine with everything.
+  If both rot90 variants win, stack the better one on (a).
+- **No win:** nothing changes; losers stay registered and are not called dead (user decides).
+
 ## Later arms (kept, not queued)
 
 - Reptile-style init (old arm 1), after rotating classes is read.
 - Augmentation-varied training; needs an augmentation-variant evaluator, decided when planned.
+- **Pyramid parametrisation — parked, to revisit (user, 2026-11-08 22:15).** Two noise-start runs tied v11
+  (`__pyr` 55.29 / 50.53, `__pyr-c2f150` 54.94 / 50.15). Not explored: (1) lr matched to the ~2.7× larger pyramid
+  steps (e.g. lr ÷ 2.7), (2) real start (`hpool16k2__real20__pyr`), (3) a second seed, (4) other level sets.
+  First run when revisited: pyramid + matched lr on `real20`.
+  - *Modern (token) version, noted 2026-11-08 22:25:* optimise the codes of a pretrained, frozen tokenizer instead
+    of pixels, so every intermediate image stays on the natural-image manifold.
+    - **VAR** (Tian et al., NeurIPS 2024): multi-scale residual tokenizer, token maps 1×1 … 16×16, each scale encodes
+      the residual of the coarser ones — the direct analogue of our 4/8/16/32/64 levels. Use continuous
+      (pre-quantisation) latents, decode, resize to 64×64, backprop through the frozen decoder; coarse-to-fine =
+      unfreeze scales one at a time.
+    - **TiTok / FlexTok** (2024 / 2025): 1-D coarse-to-fine token sequences; c2f = optimise the first k tokens first.
+    - Caveats: ImageNet-only checkpoints (no EuroSAT fine-tunes); VAR is 256 px with 16× downsampling (64 px → 4×4
+      grid, so decode at 256 and downsample, more compute); generated single images should not count as
+      composites, but confirm on the forum.
+
+## Latent / feature-map-level distillation (user idea, 2026-11-08 22:25) — parked
+
+Moved to `docs/NEXT_STEPS_latent_distillation.md` (prior work, first arm, checks). Queue it if the current queue runs dry
+or stops producing value.
 
 ## Dropped
 

@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__cont-real20__it200-kick08",
+ "data": "outputs/runs/hpool16k2__cont-real20__it200-kick08/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "cutmix",
+ "seed": 0,
+ "lr": 3e-05,
+ "best_val_acc": 0.31753086419753085,
+ "best_epoch": 5,
+ "sec": 26.5,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3241233825683594,
+   "validation_accuracy": 0.15728395061728395
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.1977169513702393,
+   "validation_accuracy": 0.21555555555555556
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.8471544981002808,
+   "validation_accuracy": 0.2780246913580247
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.8308916091918945,
+   "validation_accuracy": 0.30666666666666664
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.7338783740997314,
+   "validation_accuracy": 0.31753086419753085
+  }
+ ],
+ "n_train": 10
+}

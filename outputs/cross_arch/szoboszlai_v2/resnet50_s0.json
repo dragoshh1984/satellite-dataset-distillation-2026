@@ -1,0 +1,38 @@
+{
+ "set": "szoboszlai_v2",
+ "data": "outputs/runs/szoboszlai_v2/eval/eval_data",
+ "arch": "resnet50",
+ "seed": 0,
+ "lr": 0.001,
+ "best_val_acc": 0.28246913580246913,
+ "best_epoch": 5,
+ "sec": 15.1,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3316099643707275,
+   "validation_accuracy": 0.22790123456790123
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.1009676456451416,
+   "validation_accuracy": 0.22518518518518518
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.737701177597046,
+   "validation_accuracy": 0.2382716049382716
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.4445558786392212,
+   "validation_accuracy": 0.25135802469135804
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.364172339439392,
+   "validation_accuracy": 0.28246913580246913
+  }
+ ],
+ "n_train": 10
+}

@@ -342,22 +342,54 @@ def adamw_update(state: State, grads: list[torch.Tensor], t: int, lr: float, eps
     return new_theta, new_m, new_v
 
 
-def batch_loss_terms(model, names, theta, images01, labels, idx, aug, chunk):
+def sample_cutmix(b: int, generator: torch.Generator, prob: float, size: int = 64) -> dict | None:
+    """One CutMix draw for an inner batch of b images (Yun et al. 2019, α = 1 as torchvision's v2.CutMix default):
+    λ ~ U(0, 1) = Beta(1, 1), one square box of side ≈ size·√(1 − λ) at a uniform centre, clipped to the image, λ
+    recomputed from the clipped box; batch position j gets the box from position perm[j]. None (no mixing this step)
+    with probability 1 − prob."""
+    device = generator.device
+    rand = lambda: torch.rand((), generator=generator, device=device).item()
+    if rand() >= prob:
+        return None
+    side = int(round(size * math.sqrt(1.0 - rand())))
+    cy, cx = int(rand() * size), int(rand() * size)
+    y0, y1 = max(cy - side // 2, 0), min(cy + side // 2, size)
+    x0, x1 = max(cx - side // 2, 0), min(cx + side // 2, size)
+    perm = torch.randperm(b, generator=generator, device=device)
+    return {"perm": perm, "box": (y0, y1, x0, x1), "lam": 1.0 - (y1 - y0) * (x1 - x0) / size ** 2}
+
+
+def _cutmix_inputs(images01: torch.Tensor, idx: torch.Tensor, pos: torch.Tensor, mix: dict) -> torch.Tensor:
+    y0, y1, x0, x1 = mix["box"]
+    x = images01[idx[pos]]
+    if y1 <= y0 or x1 <= x0:
+        return x
+    mask = torch.zeros(1, 1, *x.shape[-2:], device=x.device, dtype=x.dtype)
+    mask[..., y0:y1, x0:x1] = 1
+    return x * (1 - mask) + images01[idx[mix["perm"][pos]]] * mask  # differentiable in both source images
+
+
+def batch_loss_terms(model, names, theta, images01, labels, idx, aug, chunk, mix=None):
     """Yield (chunk positions, summed CE / batch size) so that Σ terms = the evaluator's mean batch loss.
 
     `labels` is either class indices (n,) — what baseline.py uses — or class probabilities (n, C) for the
     soft-label diagnostic (cross-entropy against a distribution; not something baseline.py can consume).
+    `mix` (from `sample_cutmix`): CutMix inside the simulated training only; loss λ·CE(y_j) + (1 − λ)·CE(y_perm[j]).
     """
     for pos in torch.arange(len(idx), device=idx.device).split(chunk):
-        x = train_view(images01[idx[pos]], aug[pos])
+        x = train_view(images01[idx[pos]] if mix is None else _cutmix_inputs(images01, idx, pos, mix), aug[pos])
         logits = functional_call(model, dict(zip(names, theta)), (x,))
-        yield pos, F.cross_entropy(logits, labels[idx[pos]], reduction="sum") / len(idx)
+        loss = F.cross_entropy(logits, labels[idx[pos]], reduction="sum")
+        if mix is not None:
+            loss = mix["lam"] * loss + (1 - mix["lam"]) * F.cross_entropy(logits, labels[idx[mix["perm"][pos]]],
+                                                                         reduction="sum")
+        yield pos, loss / len(idx)
 
 
-def batch_grad(model, names, theta, images01, labels, idx, aug, chunk) -> list[torch.Tensor]:
+def batch_grad(model, names, theta, images01, labels, idx, aug, chunk, mix=None) -> list[torch.Tensor]:
     leaf = [p.detach().requires_grad_(True) for p in theta]
     total = [torch.zeros_like(p) for p in theta]
-    for _, loss in batch_loss_terms(model, names, leaf, images01.detach(), labels, idx, aug, chunk):
+    for _, loss in batch_loss_terms(model, names, leaf, images01.detach(), labels, idx, aug, chunk, mix):
         for acc, g in zip(total, torch.autograd.grad(loss, leaf)):
             acc += g
     return total
@@ -372,12 +404,13 @@ class Trajectory:
 
 def train_forward(model: nn.Module, theta0: dict[str, torch.Tensor], images01: torch.Tensor, labels: torch.Tensor,
                   generator: torch.Generator, batches: list[list[torch.Tensor]], chunk: int = 16,
-                  store: str | None = "cpu", eps: float = EPS, aug_table: torch.Tensor | None = None
+                  store: str | None = "cpu", eps: float = EPS, aug_table: torch.Tensor | None = None,
+                  cutmix: tuple[float, torch.Generator] | None = None
                   ) -> tuple[list[torch.Tensor], Trajectory | None]:
     """Run the evaluator's training (all epochs × batches) without a graph; returns θ_T (and the trajectory).
 
     `aug_table` (EPOCHS, n, 2, 3), e.g. from `evaluator_augs`, replaces the random augmentation draws with
-    fixed per-epoch, per-image ones.
+    fixed per-epoch, per-image ones. `cutmix` (prob, generator): CutMix each inner step with that probability.
     """
     names = list(theta0)
     device = images01.device
@@ -390,11 +423,12 @@ def train_forward(model: nn.Module, theta0: dict[str, torch.Tensor], images01: t
             t += 1
             idx = idx.to(device)
             aug = sample_aug(len(idx), generator) if aug_table is None else aug_table[epoch, idx.cpu()].to(device)
+            mix = sample_cutmix(len(idx), cutmix[1], cutmix[0]) if cutmix is not None else None
             if store:
                 states.append(tuple([x.to(store) for x in part] for part in state))
-                steps.append((t, lrs[epoch], idx, aug))
+                steps.append((t, lrs[epoch], idx, aug, mix))
             with torch.enable_grad():
-                grads = batch_grad(model, names, state[0], images01, labels, idx, aug, chunk)
+                grads = batch_grad(model, names, state[0], images01, labels, idx, aug, chunk, mix)
             with torch.no_grad():
                 state = adamw_update(state, grads, t, lrs[epoch], eps)
     return state[0], (Trajectory(names, states, steps, eps) if store else None)
@@ -414,9 +448,9 @@ def train_backward(model: nn.Module, traj: Trajectory, images01: torch.Tensor, l
     names = traj.names
     adj = (dtheta_T, [torch.zeros_like(p) for p in dtheta_T], [torch.zeros_like(p) for p in dtheta_T])
     dimages = torch.zeros_like(images01)
-    for state, (t, lr, idx, aug) in zip(reversed(traj.states), reversed(traj.steps)):
+    for state, (t, lr, idx, aug, mix) in zip(reversed(traj.states), reversed(traj.steps)):
         prev = tuple([x.to(device).requires_grad_(True) for x in part] for part in state)
-        g = [x.requires_grad_(True) for x in batch_grad(model, names, prev[0], images01, labels, idx, aug, chunk)]
+        g = [x.requires_grad_(True) for x in batch_grad(model, names, prev[0], images01, labels, idx, aug, chunk, mix)]
         out = adamw_update(prev, g, t, lr, traj.eps)
         inputs = [p for part in prev for p in part] + g
         grads = torch.autograd.grad([o for part in out for o in part], inputs, [a for part in adj for a in part])
@@ -428,7 +462,7 @@ def train_backward(model: nn.Module, traj: Trajectory, images01: torch.Tensor, l
         x = images01.detach().requires_grad_(True)
         y = labels.detach().requires_grad_(True) if soft else labels
         extra = [x, y] if soft else [x]
-        for _, loss in batch_loss_terms(model, names, theta_leaf, x, y, idx, aug, chunk):
+        for _, loss in batch_loss_terms(model, names, theta_leaf, x, y, idx, aug, chunk, mix):
             gc = torch.autograd.grad(loss, theta_leaf, create_graph=True)
             hvp = torch.autograd.grad(sum((a * b).sum() for a, b in zip(gc, d_g)), extra + theta_leaf)
             dimages += hvp[0]

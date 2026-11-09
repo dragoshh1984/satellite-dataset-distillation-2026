@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__noise-gauss20__icutmix05",
+ "data": "outputs/runs/hpool16k2__noise-gauss20__icutmix05/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "cutmix",
+ "seed": 2,
+ "lr": 3e-05,
+ "best_val_acc": 0.5069135802469136,
+ "best_epoch": 5,
+ "sec": 28.2,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.2962210178375244,
+   "validation_accuracy": 0.25506172839506175
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.1203994750976562,
+   "validation_accuracy": 0.3424691358024691
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.9636726379394531,
+   "validation_accuracy": 0.43703703703703706
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.8447773456573486,
+   "validation_accuracy": 0.4918518518518519
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.3248804807662964,
+   "validation_accuracy": 0.5069135802469136
+  }
+ ],
+ "n_train": 10
+}

@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__noise-gauss20__gblur2",
+ "data": "outputs/runs/hpool16k2__noise-gauss20__gblur2/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "rot90",
+ "seed": 1,
+ "lr": 3e-05,
+ "best_val_acc": 0.485679012345679,
+ "best_epoch": 5,
+ "sec": 27.7,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3320775032043457,
+   "validation_accuracy": 0.19061728395061728
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.9133859872817993,
+   "validation_accuracy": 0.31777777777777777
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.5023183822631836,
+   "validation_accuracy": 0.43407407407407406
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.3186525106430054,
+   "validation_accuracy": 0.4760493827160494
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.1720476150512695,
+   "validation_accuracy": 0.485679012345679
+  }
+ ],
+ "n_train": 10
+}

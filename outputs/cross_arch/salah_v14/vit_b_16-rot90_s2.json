@@ -1,0 +1,39 @@
+{
+ "set": "salah_v14",
+ "data": "outputs/runs/salah_v14/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "rot90",
+ "seed": 2,
+ "lr": 3e-05,
+ "best_val_acc": 0.47802469135802467,
+ "best_epoch": 5,
+ "sec": 27.3,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.2400989532470703,
+   "validation_accuracy": 0.23358024691358026
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.7245862483978271,
+   "validation_accuracy": 0.3288888888888889
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.3924649953842163,
+   "validation_accuracy": 0.42987654320987656
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.126582384109497,
+   "validation_accuracy": 0.465679012345679
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.9793027639389038,
+   "validation_accuracy": 0.47802469135802467
+  }
+ ],
+ "n_train": 10
+}

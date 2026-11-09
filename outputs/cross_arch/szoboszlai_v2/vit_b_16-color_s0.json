@@ -1,0 +1,39 @@
+{
+ "set": "szoboszlai_v2",
+ "data": "outputs/runs/szoboszlai_v2/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "color",
+ "seed": 0,
+ "lr": 3e-05,
+ "best_val_acc": 0.40074074074074073,
+ "best_epoch": 5,
+ "sec": 26.4,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3409695625305176,
+   "validation_accuracy": 0.19333333333333333
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.8937320709228516,
+   "validation_accuracy": 0.29012345679012347
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.5120550394058228,
+   "validation_accuracy": 0.3595061728395062
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.313929796218872,
+   "validation_accuracy": 0.3950617283950617
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.150740385055542,
+   "validation_accuracy": 0.40074074074074073
+  }
+ ],
+ "n_train": 10
+}

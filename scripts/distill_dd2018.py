@@ -170,6 +170,40 @@ def main() -> None:
     p.add_argument("--dct-keep", type=int, default=64,
                    help="--param dct: optimise only the lowest K×K DCT coefficients per channel (the rest stay at the "
                         "start image's); 64 = all")
+    p.add_argument("--warmup", type=int, default=0,
+                   help="linear lr warmup from --lr/W to --lr over the first W iterations, then cosine over the rest "
+                        "(single cycle only). Damps the first, noisy Adam steps that otherwise lock in the pattern")
+    p.add_argument("--optim", choices=["adam", "radam"], default="adam",
+                   help="image optimiser; radam = RAdam (Liu et al. 2020, rectified early adaptive-lr variance)")
+    p.add_argument("--pyr-fine-start", type=int, default=0,
+                   help="--param pyramid coarse-to-fine: levels larger than --pyr-coarse-max get no update before this "
+                        "iteration (their Adam state starts when they unfreeze). 0 = all levels from the start")
+    p.add_argument("--pyr-coarse-max", type=int, default=8)
+    p.add_argument("--accum", type=int, default=1,
+                   help="gradient accumulation (--siamese-k > 1 path): average the image gradient over A independent "
+                        "draws (outer batch, heads, augs) before each Adam step, for steps < --accum-until")
+    p.add_argument("--accum-until", type=int, default=0)
+    p.add_argument("--state-every", type=int, default=0,
+                   help="save the full optimiser state (params, Adam, lr schedule, RNG) to states/it_XXXX.pt every N "
+                        "iterations (state at iteration it = before update it); 0 = off")
+    p.add_argument("--stop-at", type=int, default=None,
+                   help="stop after iteration K (images, evals, state saved) without shortening the --iters schedule")
+    p.add_argument("--resume-state", type=Path, default=None,
+                   help="continue from a states/it_XXXX.pt of a run with the same config (schedule, init, recipe)")
+    p.add_argument("--inner-cutmix", type=float, default=0.0,
+                   help="probability per simulated-evaluator step of CutMix between the synthetic images of that batch "
+                        "(α = 1, mixed targets inside the simulation only; stored images and their hard labels are "
+                        "never mixed). Applies to the training unrolls, not to the sim-score evaluations. 0 = off")
+    p.add_argument("--outer-cutmix-sc", type=float, default=0.0,
+                   help="probability per real outer image of same-class CutMix: a box (area ~ U(0, 1), uniform centre, "
+                        "clipped) from another train image of the same class, drawn from the class pool; labels "
+                        "unchanged. Only inside the objective. 0 = off")
+    p.add_argument("--rot90-every", type=int, default=0,
+                   help="--param pixels: rotate every image by 90° (counter-clockwise) right before updates "
+                        "N-1, 2N-1, … (N-1 plain updates, then one that starts by rotating). 0 = off")
+    p.add_argument("--rot90-adam", choices=["rotate", "keep"], default="rotate",
+                   help="with --rot90-every: rotate Adam's moment buffers with the pixels (a pure change of frame) or "
+                        "keep them unrotated (each pixel keeps the momentum of the pixel that was there before)")
     p.add_argument("--grad-blur", type=float, default=0.0,
                    help="Gaussian σ (pixels) applied to the image gradient before each Adam step (--param pixels); "
                         "a smoothed / Sobolev-style gradient. 0 = off")
@@ -200,12 +234,19 @@ def main() -> None:
                         "evaluator train view with a fresh crop/flip draw per step")
     p.add_argument("--observer-ckpt", type=Path, default=Path(__file__).resolve().parents[1] / "outputs" / "runs"
                    / "saola" / "best.pt")
-    p.add_argument("--outer-sampling", choices=["random", "balanced", "strata"], default="random",
+    p.add_argument("--outer-sampling", choices=["random", "balanced", "strata", "tilt"], default="random",
                    help="real images per outer step: uniform over the pool, equal count per class, or stratified: "
                         "strata = class × --strata-k k-means clusters of the frozen-ViT embedding, "
                         "n_h = max(1, round(B·W_h)) per stratum, loss weighted W_h / n_h (unbiased for the "
                         "train = val class/sub-type mix, lower variance than uniform)")
     p.add_argument("--strata-k", type=int, default=8, help="k-means clusters per class for --outer-sampling strata")
+    p.add_argument("--tilt", choices=["hard", "easy"], default=None,
+                   help="--outer-sampling tilt: draw real images with probability tilted by their 10-NN ViT label "
+                        "agreement a, within each class (class shares stay = pool shares), loss NOT re-weighted, so "
+                        "the objective itself shifts. hard: ∝ (1 − a)^γ + 0.05 (boundary / ambiguous images), easy: ∝ a^γ + 0.05")
+    p.add_argument("--tilt-power", type=float, default=1.0, help="γ of --tilt")
+    p.add_argument("--tilt-mix", type=float, default=0.5,
+                   help="share of uniform probability mixed into the tilt (0 = pure tilt, 1 = uniform)")
     p.add_argument("--min-agreement", type=float, default=None,
                    help="drop train images whose 10-NN ViT label agreement is below this from the outer pool")
     p.add_argument("--eps-start", type=float, default=None,
@@ -332,6 +373,25 @@ def main() -> None:
         p.error("--dct-keep must lie in 1..64")
     if args.param == "pyramid" and any(k < 1 or k > 64 for k in args.pyr_sizes):
         p.error("--pyr-sizes must lie in 1..64")
+    if args.warmup < 0 or args.warmup >= args.iters or (args.warmup > 0 and args.lr_restarts != 1):
+        p.error("--warmup W needs 0 ≤ W < --iters and --lr-restarts 1")
+    if args.pyr_fine_start and (args.param != "pyramid" or not 0 < args.pyr_fine_start < args.iters
+                                or not any(k <= args.pyr_coarse_max for k in args.pyr_sizes)):
+        p.error("--pyr-fine-start needs --param pyramid, 0 < start < --iters and at least one level ≤ --pyr-coarse-max")
+    if args.accum < 1 or (args.accum > 1 and (args.siamese_k < 2 or args.accum_until < 1)):
+        p.error("--accum A > 1 needs --siamese-k > 1 and --accum-until ≥ 1")
+    if args.stop_at is not None and not 0 <= args.stop_at < args.iters:
+        p.error("--stop-at K needs 0 ≤ K < --iters")
+    if (args.state_every or args.resume_state) and args.soft_labels:
+        p.error("--state-every / --resume-state do not save soft-label logits")
+    if not 0 <= args.outer_cutmix_sc <= 1:
+        p.error("--outer-cutmix-sc needs a probability in [0, 1]")
+    if not 0 <= args.inner_cutmix <= 1:
+        p.error("--inner-cutmix needs a probability in [0, 1]")
+    if args.rot90_every < 0 or args.rot90_every == 1 or (args.rot90_every and args.param != "pixels"):
+        p.error("--rot90-every N needs N ≥ 2 and --param pixels")
+    if (args.outer_sampling == "tilt") != (args.tilt is not None) or not 0 <= args.tilt_mix <= 1 or args.tilt_power <= 0:
+        p.error("--outer-sampling tilt needs --tilt {hard,easy} (and vice versa), 0 ≤ --tilt-mix ≤ 1")
     if args.lr_restarts < 1 or args.iters % args.lr_restarts:
         p.error("--lr-restarts N needs N ≥ 1 dividing --iters")
     if args.relabel_every is not None and (args.relabel_every < 1 or args.param != "pixels" or args.soft_labels
@@ -414,7 +474,7 @@ def main() -> None:
     labels = image_classes.repeat_interleave(args.ipc).to(device)
     missing = torch.isin(val_y, image_classes.to(device), invert=True)  # val images of classes with no synthetic image
     emb =(selection.train_embeddings(root)
-           if (args.init == "typical" or args.min_agreement is not None or args.outer_sampling == "strata"
+           if (args.init == "typical" or args.min_agreement is not None or args.outer_sampling in ("strata", "tilt")
                or args.sep_weight > 0) else None)
     if args.init_from is not None:
         init01 = load_candidate(args.init_from, classes, labels.cpu()).to(device)
@@ -583,6 +643,18 @@ def main() -> None:
         print(f"outer pool: kept {len(pool)} / {len(train_y)} train images (10-NN agreement ≥ {args.min_agreement})",
               flush=True)
     class_pools = [pool[train_y[pool] == c] for c in range(len(classes))]
+    if args.outer_sampling == "tilt":
+        a = torch.from_numpy(selection.knn_agreement(emb, train_y.cpu().numpy())).to(device)[pool]
+        t = (1 - a if args.tilt == "hard" else a) ** args.tilt_power + 0.05
+        tilt_p = torch.zeros(len(pool), device=device)
+        for c in range(len(classes)):
+            m = train_y[pool] == c
+            tilt_p[m] = m.sum() / len(pool) * t[m] / t[m].sum()  # class share kept, tilted within the class
+        tilt_p = (1 - args.tilt_mix) * tilt_p + args.tilt_mix / len(pool)
+        low = a < 0.5
+        print(f"outer tilt {args.tilt} (γ {args.tilt_power}, mix {args.tilt_mix}): P(agreement < 0.5) {tilt_p[low].sum().item():.3f} "
+              f"vs uniform {low.float().mean().item():.3f}; P(agreement = 1) {tilt_p[a == 1].sum().item():.3f} "
+              f"vs {(a == 1).float().mean().item():.3f}", flush=True)
     if args.outer_sampling == "strata":
         stratum = torch.from_numpy(selection.class_clusters(emb, train_y.cpu().numpy(), args.strata_k)).to(device)
         strata_pools = [pool[stratum[pool] == h] for h in torch.unique(stratum[pool]).tolist()]
@@ -591,13 +663,49 @@ def main() -> None:
         print(f"outer strata: {len(strata_pools)} (class × {args.strata_k} clusters), "
               f"{sum(strata_n)} real images per step", flush=True)
 
+    outer_mix: dict = {}
+
     def sample_outer(gen_: torch.Generator) -> tuple[torch.Tensor, torch.Tensor]:
-        """Real-image indices for one outer step and their loss weights (summing to 1)."""
+        """Real-image indices for one outer step and their loss weights (summing to 1); with --outer-cutmix-sc also
+        draws this step's same-class CutMix of those images (read back per chunk by `real01`)."""
+        idx, wts = _sample_outer(gen_)
+        if args.outer_cutmix_sc > 0:
+            g, n, size = gens["omix"], len(idx), train_u8.shape[-1]
+            rand = lambda *sh: torch.rand(*sh, generator=g, device=device)
+            partner = idx.clone()
+            for c, cp in enumerate(class_pools):
+                m = train_y[idx] == c
+                if m.any():
+                    partner[m] = cp[torch.randint(len(cp), (int(m.sum()),), generator=g, device=device)]
+            side = (size * (1 - rand(n)).sqrt()).round()
+            cy, cx = (rand(n) * size).floor(), (rand(n) * size).floor()
+            r = torch.arange(size, device=device, dtype=torch.float32)
+            in_y = (r[None] >= (cy - side // 2)[:, None]) & (r[None] < (cy + side // 2)[:, None])
+            in_x = (r[None] >= (cx - side // 2)[:, None]) & (r[None] < (cx + side // 2)[:, None])
+            mask = (in_y[:, :, None] & in_x[:, None, :] & (rand(n) < args.outer_cutmix_sc)[:, None, None])[:, None]
+            x = torch.where(mask, train_u8[partner], train_u8[idx]).float() / 255
+            outer_mix.update(idx=idx, x01=x, mixed_frac=float(mask.float().mean()))
+        return idx, wts
+
+    def real01(chunk: torch.Tensor) -> torch.Tensor:
+        """The real outer images of `chunk` (a split of this step's idx) in [0, 1], CutMixed when enabled."""
+        if args.outer_cutmix_sc <= 0:
+            return train_u8[chunk].float() / 255
+        base = outer_mix["idx"]
+        if chunk.untyped_storage().data_ptr() != base.untyped_storage().data_ptr():
+            raise RuntimeError("real01: chunk is not a split of this step's outer indices")
+        off = chunk.storage_offset() - base.storage_offset()
+        return outer_mix["x01"][off:off + len(chunk)]
+
+    def _sample_outer(gen_: torch.Generator) -> tuple[torch.Tensor, torch.Tensor]:
         if args.outer_sampling == "strata":
             idx = torch.cat([sp[torch.randint(len(sp), (k,), device=device, generator=gen_)]
                              for sp, k in zip(strata_pools, strata_n)])
             wts = torch.cat([w.expand(k) / k for w, k in zip(strata_w, strata_n)])
             return idx, wts
+        if args.outer_sampling == "tilt":
+            idx = pool[torch.multinomial(tilt_p, args.outer_batch, replacement=True, generator=gen_)]
+            return idx, torch.full((len(idx),), 1 / len(idx), device=device)
         if args.outer_sampling == "random":
             idx = pool[torch.randint(len(pool), (args.outer_batch,), device=device, generator=gen_)]
             return idx, torch.full((len(idx),), 1 / len(idx), device=device)
@@ -633,7 +741,8 @@ def main() -> None:
         trajs, leaves = [], []
         for k in range(args.siamese_k):
             theta_T, traj = dd2018.train_forward(model, starts[k], imgs, labs, aug_gen, batches_, args.inner_chunk,
-                                                 store=store_, eps=eps, aug_table=tables[k])
+                                                 store=store_, eps=eps, aug_table=tables[k],
+                                                 cutmix=cutmix)
             trajs.append(traj)
             leaves.append({k: v.requires_grad_(True) for k, v in zip(traj.names, theta_T)})
             del theta_T
@@ -642,7 +751,7 @@ def main() -> None:
             with torch.no_grad():
                 full = [0.0] * args.siamese_k
                 for chunk, w in zip(idx.split(args.outer_chunk), wts.split(args.outer_chunk)):
-                    x = dd2018.eval_view(train_u8[chunk].float() / 255)
+                    x = dd2018.eval_view(real01(chunk))
                     for k, leaf in enumerate(leaves):
                         if heads:
                             head_ref["w"] = heads[k]
@@ -652,7 +761,7 @@ def main() -> None:
         total, kl_total, agree, branch = 0.0, 0.0, 0.0, [0.0] * args.siamese_k
         pairs = [(a, b) for a in range(args.siamese_k) for b in range(a + 1, args.siamese_k)]
         for chunk, w in zip(idx.split(args.outer_chunk), wts.split(args.outer_chunk)):
-            x = dd2018.eval_view(train_u8[chunk].float() / 255)
+            x = dd2018.eval_view(real01(chunk))
             losses, logps = [], []
             for k, leaf in enumerate(leaves):
                 if heads:
@@ -702,12 +811,17 @@ def main() -> None:
         init_probs = (1 - args.label_mix) * F.one_hot(labels, len(classes)).float() + args.label_mix * prior
         label_logits = init_probs.log().requires_grad_(True)
         groups.append({"params": [label_logits], "lr": args.label_lr})
-    opt = torch.optim.Adam(groups)
+    opt = torch.optim.Adam(groups) if args.optim == "adam" else torch.optim.RAdam(groups)
     soft_probs = lambda: label_logits.softmax(1) if label_logits is not None else None
     train_labels = lambda: soft_probs().detach() if label_logits is not None else labels
     hard_labels = lambda: soft_probs().argmax(1) if label_logits is not None else labels
-    sched = (torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.iters) if args.lr_restarts == 1 else
-             torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(opt, T_0=args.iters // args.lr_restarts))
+    if args.warmup > 0:
+        sched = torch.optim.lr_scheduler.SequentialLR(opt, [
+            torch.optim.lr_scheduler.LinearLR(opt, start_factor=1 / args.warmup, total_iters=args.warmup),
+            torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.iters - args.warmup)], milestones=[args.warmup])
+    else:
+        sched = (torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.iters) if args.lr_restarts == 1 else
+                 torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(opt, T_0=args.iters // args.lr_restarts))
     aug_gen = torch.Generator(device=device).manual_seed(args.seed)
     batch_gen = torch.Generator(device=device).manual_seed(args.seed + 1)
     batches = dd2018.evaluator_batches(len(labels))
@@ -717,6 +831,24 @@ def main() -> None:
     exact_gen = torch.Generator().manual_seed(args.seed + 3)
     relabel_gen = torch.Generator().manual_seed(args.relabel_seed)
     noise_gen = torch.Generator(device=device).manual_seed(args.noise_seed)
+    gens = {"aug": aug_gen, "batch": batch_gen, "pool": pool_gen, "exact": exact_gen, "noise": noise_gen}
+    if args.inner_cutmix > 0:  # own stream, so the crop/flip draws stay those of the plain recipe
+        gens["mix"] = torch.Generator(device=device).manual_seed(args.seed + 7919)
+    cutmix = (args.inner_cutmix, gens["mix"]) if args.inner_cutmix > 0 else None
+    if args.outer_cutmix_sc > 0:  # own stream: batches, heads and crops stay those of the plain recipe
+        gens["omix"] = torch.Generator(device=device).manual_seed(args.seed + 104729)
+    start_it = 0
+    if args.resume_state is not None:
+        state = torch.load(args.resume_state, map_location="cpu", weights_only=False)
+        with torch.no_grad():
+            for z, z0 in zip(params, state["params"], strict=True):
+                z.copy_(z0.to(device))
+        opt.load_state_dict(state["opt"])
+        sched.load_state_dict(state["sched"])
+        for k, g in gens.items():
+            g.set_state(state["gens"][k])
+        start_it = state["it"]
+        print(f"resumed from {args.resume_state} at iteration {start_it}", flush=True)
     n_steps = sum(len(b) for b in batches)
     store = args.store or ("cuda" if n_steps <= 6 else "cpu")
     print(f"{len(labels)} images -> {n_steps} evaluator steps; trajectory stored on {store}", flush=True)
@@ -732,7 +864,7 @@ def main() -> None:
     log = (args.out / "log.jsonl").open("a")
 
     with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):  # double backward support
-        for it in range(args.iters + 1):
+        for it in range(start_it, args.iters + 1):
             record: dict = {"iter": it}
             if it % args.eval_every == 0 or it == args.iters:
                 theta_T, _ = dd2018.train_forward(model, theta0, render().detach(), train_labels(), aug_gen, batches,
@@ -756,7 +888,12 @@ def main() -> None:
                     theta_T, _ = dd2018.train_forward(model, start, cand, cand_y, aug_gen, cand_b, args.inner_chunk,
                                                       store=None)
                     record[f"sim_val_acc_s{s}"] = dd2018.accuracy(model, dict(zip(theta0, theta_T)), val_u8, val_y, exact=args.exact_view)
-            if it % args.save_every == 0 or it == args.iters or it in args.keep_snapshot:
+            if args.state_every and it % args.state_every == 0:
+                (args.out / "states").mkdir(exist_ok=True)
+                torch.save({"it": it, "params": [z.detach().cpu() for z in params], "opt": opt.state_dict(),
+                            "sched": sched.state_dict(), "gens": {k: g.get_state() for k, g in gens.items()}},
+                           args.out / "states" / f"it_{it:04d}.pt")
+            if it % args.save_every == 0 or it == args.iters or it in args.keep_snapshot or it == args.stop_at:
                 if sub is None:
                     save_candidate(args.out, render().detach(),
                                    (hard_labels() if args.class_groups is None else labels_fine).cpu(), classes,
@@ -766,7 +903,7 @@ def main() -> None:
                     save_candidate(args.out, render().detach()[sub], labels_fine[sub].cpu(), classes)
                 if it in args.keep_snapshot:
                     shutil.copytree(args.out / "images", args.out / f"images_step{it}", dirs_exist_ok=True)
-            if it == args.iters:
+            if it == args.iters or it == args.stop_at:
                 print(json.dumps(record), flush=True)
                 log.write(json.dumps(record) + "\n")
                 break
@@ -779,6 +916,14 @@ def main() -> None:
                         if torch.is_tensor(state) and state.shape == param.shape:
                             state.copy_(state[perm])
                 record["relabel"] = it // args.relabel_every
+            if args.rot90_every and it % args.rot90_every == args.rot90_every - 1:
+                with torch.no_grad():
+                    param.copy_(torch.rot90(param, 1, dims=(2, 3)))
+                    if args.rot90_adam == "rotate":
+                        for state in opt.state[param].values():
+                            if torch.is_tensor(state) and state.shape == param.shape:
+                                state.copy_(torch.rot90(state, 1, dims=(2, 3)))
+                record["rot90"] = (it + 1) // args.rot90_every
             if args.kick_every is not None and it % args.kick_every == 0:
                 with torch.no_grad():
                     param.add_(torch.randn(param.shape, generator=noise_gen, device=device) * args.kick_sigma).clamp_(0, 1)
@@ -793,25 +938,32 @@ def main() -> None:
             exact = augs is not None and torch.rand((), generator=exact_gen).item() < args.evaluator_augs_prob
             record["exact_augs"] = exact if augs is not None else None
             if args.siamese_k > 1:
-                idx, wts = sample_outer(batch_gen)
                 lam = args.siamese_weight
                 if args.siamese_warmup_frac > 0:
                     lam *= min(1.0, it / (args.siamese_warmup_frac * args.iters))
                     record["siam_lambda"] = round(lam, 4)
-                dimages, outer_loss, rec = siamese_grads(images.detach(), labels, batches, store, 1.0, eps, idx, wts,
-                                                         lam)
-                record |= rec
-                if sub is not None:  # the subset trained alone under its own schedule, same real batch
-                    dsub, nested_loss, rec = siamese_grads(images.detach()[sub], labels[sub], sub_batches, sub_store,
-                                                           args.nested_weight, eps, idx, wts, lam)
-                    dimages = dimages.index_add(0, sub, dsub)
-                    record |= {"nested_loss": round(nested_loss, 5)} | {f"nested_{k}": v for k, v in rec.items()}
+                n_acc = args.accum if it < args.accum_until else 1
+                dimages, outer_loss = torch.zeros_like(images), 0.0
+                for _ in range(n_acc):  # each draw: its own real batch, heads and augmentations
+                    idx, wts = sample_outer(batch_gen)
+                    d, loss_a, rec = siamese_grads(images.detach(), labels, batches, store, 1.0, eps, idx, wts, lam)
+                    record |= rec
+                    if sub is not None:  # the subset trained alone under its own schedule, same real batch
+                        dsub, nested_loss, rec = siamese_grads(images.detach()[sub], labels[sub], sub_batches,
+                                                               sub_store, args.nested_weight, eps, idx, wts, lam)
+                        d = d.index_add(0, sub, dsub)
+                        record |= {"nested_loss": round(nested_loss, 5)} | {f"nested_{k}": v for k, v in rec.items()}
+                    dimages += d / n_acc
+                    outer_loss += loss_a / n_acc
+                record["accum"] = n_acc
+                if outer_mix:
+                    record["ocutmix_area"] = round(outer_mix["mixed_frac"], 4)
                 opt.zero_grad(set_to_none=True)
                 images.backward(dimages)  # into `param`
             else:
                 theta_T, traj = dd2018.train_forward(model, theta_start, images.detach(), y_inner, aug_gen, batches,
                                                      args.inner_chunk, store=store, eps=eps,
-                                                     aug_table=augs if exact else None)
+                                                     aug_table=augs if exact else None, cutmix=cutmix)
                 del theta_start
                 opt.zero_grad(set_to_none=True)  # before the outer loop: --supcon-weight writes image grads there
                 names = traj.names
@@ -827,7 +979,7 @@ def main() -> None:
                 for chunk, w in zip(idx.split(args.outer_chunk), wts.split(args.outer_chunk)):
                     if args.ce_weight <= 0:
                         break
-                    x = real_view(train_u8[chunk].float() / 255)
+                    x = real_view(real01(chunk))
                     loss = args.ce_weight * real_loss(leaf, chunk, w, x)
                     if args.supcon_weight > 0:
                         f_real = F.normalize(cls_features(leaf, x), dim=1)
@@ -845,11 +997,11 @@ def main() -> None:
                 if sub is not None:  # the subset trained alone under its own schedule, same real batch
                     theta_T, traj = dd2018.train_forward(model, theta0, images.detach()[sub], labels[sub], aug_gen,
                                                          sub_batches, args.inner_chunk, store=sub_store, eps=eps,
-                                                         aug_table=sub_augs)
+                                                         aug_table=sub_augs, cutmix=cutmix)
                     leaf = {k: v.requires_grad_(True) for k, v in zip(traj.names, theta_T)}
                     nested_loss = 0.0
                     for chunk, w in zip(idx.split(args.outer_chunk), wts.split(args.outer_chunk)):
-                        loss = args.nested_weight * real_loss(leaf, chunk, w, real_view(train_u8[chunk].float() / 255))
+                        loss = args.nested_weight * real_loss(leaf, chunk, w, real_view(real01(chunk)))
                         loss.backward()
                         nested_loss += loss.item()
                     dtheta = [leaf[k].grad for k in traj.names]
@@ -904,7 +1056,12 @@ def main() -> None:
                 record["observer_ce"] = round(obs.item(), 5)
             if args.supcon_weight > 0:
                 record["supcon_loss"] = round(supcon_total, 5)
-            grad_norm = math.sqrt(sum(float(z.grad.pow(2).sum()) for z in params))
+            if args.pyr_fine_start and it < args.pyr_fine_start:
+                for k, z in zip(args.pyr_sizes, params):
+                    if k > args.pyr_coarse_max:
+                        z.grad = None  # Adam skips it; its state (incl. bias correction) starts at unfreeze
+                record["pyr_frozen_fine"] = True
+            grad_norm = math.sqrt(sum(float(z.grad.pow(2).sum()) for z in params if z.grad is not None))
             if not np.isfinite(grad_norm):
                 raise FloatingPointError(f"non-finite image gradient at iter {it}")
             if args.grad_blur > 0:

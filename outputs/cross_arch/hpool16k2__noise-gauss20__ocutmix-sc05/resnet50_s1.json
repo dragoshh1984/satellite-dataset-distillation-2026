@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__noise-gauss20__ocutmix-sc05",
+ "data": "outputs/runs/hpool16k2__noise-gauss20__ocutmix-sc05/eval/eval_data",
+ "arch": "resnet50",
+ "aug": "baseline",
+ "seed": 1,
+ "lr": 0.001,
+ "best_val_acc": 0.2876543209876543,
+ "best_epoch": 5,
+ "sec": 15.0,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3510241508483887,
+   "validation_accuracy": 0.12691358024691357
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.9753144979476929,
+   "validation_accuracy": 0.21358024691358024
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.6709102392196655,
+   "validation_accuracy": 0.25925925925925924
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.3508388996124268,
+   "validation_accuracy": 0.2661728395061728
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.1153732538223267,
+   "validation_accuracy": 0.2876543209876543
+  }
+ ],
+ "n_train": 10
+}

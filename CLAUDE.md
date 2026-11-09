@@ -33,6 +33,9 @@ and use the findings to produce a research paper."
 
 - Every new arm targets sets robust to unseen evaluator seeds, architectures and augmentations. Verdict = mean over
   evaluator seeds 0–2; seed 42 is context only. The seed-42 leaderboard entry (`foden_v9`) is settled.
+- **Findings register:** `docs/RESEARCH_FINDINGS.md` holds every paper-relevant finding (claim in plain words,
+  exact evidence, caveats, status supported/tentative/open, what would change it). Update it whenever a scored run or a
+  diagnostic changes what we believe; the JOURNAL stays the day-by-day log.
 - Default recipe trains against random classifier heads (`--head-pool` / `--head-pool-fresh`), currently `gvardiol_v3`.
   Do not use seed-42-only recipes (`modric_v7`, `salah_v14`) for new work.
 
@@ -58,7 +61,7 @@ and use the findings to produce a research paper."
   - init: `real20`, `noise-gauss20` (`-iseed<k>` = noise drawn with seed k), `shufreal20`, `cov-<dist>20` (coverage-pretrained), `hagn-<dist>20`
     (head-agnostic pretrained), `cont-real20` (continue from `hpool16k2__real20`'s final 20 images), `rot<K>-gauss20` (from a
     rotating-classes stage 1).
-  - change (only when one knob differs from the plain recipe): e.g. `rot10-stage1`, `bpool-vit-rn50`, `lr2x`, `it200`, `it500` (500-iteration screening run), `sgld005` (Langevin σ_t = 0.005·sqrt(lr_t/lr) per step), `kick08` (N(0, 0.08²) kick; one at step 0 unless combined), `wr4` (4 cosine warm restarts), `lowres32` (`--param lowres --lowres-size 32`), `pyr` (`--param pyramid`, grids 4/8/16/32/64), `gblur2` (`--grad-blur 2`), `dct16` (`--param dct --dct-keep 16`), `lr4x` (lr × 4),
+  - change (only when one knob differs from the plain recipe): e.g. `rot10-stage1`, `bpool-vit-rn50`, `lr2x`, `it200`, `it500` (500-iteration screening run), `sgld005` (Langevin σ_t = 0.005·sqrt(lr_t/lr) per step), `kick08` (N(0, 0.08²) kick; one at step 0 unless combined), `wr4` (4 cosine warm restarts), `lowres32` (`--param lowres --lowres-size 32`), `pyr` (`--param pyramid`, grids 4/8/16/32/64), `gblur2` (`--grad-blur 2`), `dct16` (`--param dct --dct-keep 16`), `lr4x` (lr × 4), `wu200` (`--warmup 200`), `pyr-c2f150` (pyramid, levels > 8 frozen until step 150), `radam` (`--optim radam`), `br-s<k>` (memory-graph branch: `--seed k --stop-at 100 --state-every 10`), `acc4u100` (`--accum 4 --accum-until 100`), `rot90e5` (`--rot90-every 5 --rot90-adam rotate`: 4 plain updates, then one that starts by rotating the images 90°; Adam moments rotated too), `rot90e5-adamkeep` (same, Adam moments not rotated), `tilt-hard` (`--outer-sampling tilt --tilt hard --tilt-mix 0.5`), `tilt-easy8` (`--tilt easy --tilt-power 8 --tilt-mix 0.25`), `icutmix05` (`--inner-cutmix 0.5`: CutMix between synthetic images inside the simulated evaluator's training, half of its steps), `ocutmix-sc05` (`--outer-cutmix-sc 0.5`: same-class CutMix of the real images that score each update, half of them),
     `it2000`, `s2` (distillation seed).
   - Example: `hpool16k2__cov-gauss20`, `hpool16k2__noise-gauss20__rot10-stage1`.
 - Existing runs (footballer / animal names) keep their names; the journal maps them to configs.

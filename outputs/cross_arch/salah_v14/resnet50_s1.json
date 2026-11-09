@@ -1,0 +1,38 @@
+{
+ "set": "salah_v14",
+ "data": "outputs/runs/salah_v14/eval/eval_data",
+ "arch": "resnet50",
+ "seed": 1,
+ "lr": 0.001,
+ "best_val_acc": 0.2437037037037037,
+ "best_epoch": 3,
+ "sec": 13.2,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3136112689971924,
+   "validation_accuracy": 0.13358024691358025
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.017843723297119,
+   "validation_accuracy": 0.24172839506172838
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.5785378217697144,
+   "validation_accuracy": 0.2437037037037037
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.2911107540130615,
+   "validation_accuracy": 0.23580246913580247
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.1492269039154053,
+   "validation_accuracy": 0.2111111111111111
+  }
+ ],
+ "n_train": 10
+}

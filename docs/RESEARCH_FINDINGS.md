@@ -1,0 +1,208 @@
+# Research findings — paper register
+
+One entry per finding that could go into the post-challenge paper (robustness of distilled sets to unseen evaluator
+seeds, architectures and augmentations). Each entry: the claim in plain words, the evidence (exact numbers, runs,
+paths), caveats, status, and what would change it. The day-by-day record stays in `JOURNAL.md`; this file is the
+distilled list. Add or update an entry whenever a scored experiment or diagnostic changes what we believe.
+
+Status: **supported** (consistent across ≥ 2 independent sets or seeds) · **tentative** (one set, or inside the noise)
+· **open** (question posed, test pending).
+
+Shared setup unless stated: 10 scored images (1 per class), 64×64, evaluator = `baseline.py` recipe (5 epochs, AdamW,
+batch 32), mean over evaluator seeds 0–2. Panel lrs: RN50 1e-3, ConvNeXt-T 3e-4, Swin-T 3e-4 (chosen on
+`none__real10` only). ViT seed 42 = context only.
+
+---
+
+## F1. Classic-CNN evaluators do not benefit from ViT-distilled images; patch-stem evaluators do — supported
+
+**Plain:** images distilled against ViT help networks that cut the image into patches (ViT, ConvNeXt, Swin) and do not
+help — often hurt — networks that start with small convolution filters (VGG, ResNet-50). Batch norm is not the main
+cause.
+
+**Evidence** (mean over seeds 0–2; Δ vs the undistilled 10 real images `none__real10`):
+
+| set | VGG-16 (no norm) | VGG-16-BN | ResNet-50 (BN) | ConvNeXt-T | Swin-T | ViT-B/16 |
+|---|---|---|---|---|---|---|
+| `none__real10` | 49.36 | 48.59 | 32.23 | 57.89 | 52.25 | 48.63 |
+| `gvardiol_v3` (real start) | 33.70 (−15.7) | 46.84 (−1.8) | 26.81 (−5.4) | 67.42 (+9.5) | 69.21 (+17.0) | 59.16 (+10.5) |
+| `gvardiol_v11` (noise start, init s0) | 24.74 (−24.6) | 34.58 (−14.0) | 29.40 (−2.8) | 61.28 (+3.4) | 62.06 (+9.8) | 55.27 (+6.6) |
+| `noise-gauss20-iseed1` (init s1) | 28.30 (−21.1) | 33.14 (−15.5) | 33.70 (+1.5) | 61.42 (+3.5) | 60.92 (+8.7) | 55.16 (+6.5) |
+
+- The no-normalisation VGG-16 loses the most, so batch norm cannot be the cause. Adding BN (VGG-16-BN) *reduces* the
+  damage.
+- Earlier BN diagnostic on RN50 (JOURNAL 2026-11-06 ~21:20): freezing BN to ImageNet statistics shrank the RN50
+  deficit from −5.4 to −0.5 (lr changed at the same time: 1e-3 → 1e-4), but the distilled set still gained nothing on
+  RN50. BN on a 10-image batch makes RN50 a noisy learner; it is a secondary effect.
+- Dividing line is the stem / early processing: patchify stem (ViT 16×16, ConvNeXt and Swin 4×4) vs small-kernel conv
+  stem (VGG 3×3, RN50 7×7 stride 2 + max-pool). Not attention: ConvNeXt has none and still gains.
+- Noise starts are worse for classic CNNs than real starts (residual high-frequency texture).
+
+**Caveats:** seed spread is large (VGG-16 on `gvardiol_v3`, seeds 0/1/2: 38.3 / 43.2 / 19.7). One distillation objective (ViT
+heads). VGG lr chosen by a 5-point sweep on `none__real10` (3e-4 for both). Untested: does it hold for other
+patch-stem CNNs, and for a ResNet with a patchify stem?
+
+**Would change it:** a CNN with a patchify stem that does *not* gain; or a small-kernel CNN that gains once the
+distillation objective includes any CNN.
+
+**Paths:** `outputs/smoke_runs/vgg_diag/` (lr sweep + scores), `outputs/smoke_runs/bn_diag/`, `outputs/cross_arch/`.
+JOURNAL 2026-11-06 ~21:20 and 2026-11-07 17:20.
+
+**Paper relevance:** the cross-architecture gap of ViT-distilled data is a *stem* gap; report evaluators grouped by
+stem type, not by "CNN vs transformer".
+
+---
+
+## F2. The random draw of a Gaussian-noise start does not matter — tentative (2 of 3 seeds)
+
+**Plain:** two noise starts drawn with different seeds end at the same score.
+
+**Evidence:** `gvardiol_v11` (init s0) ViT 55.27 · panel 50.91; `hpool16k2__noise-gauss20-iseed1` (init s1) ViT 55.16 ·
+panel 52.01 (Δ −0.11 / +1.10; most of the panel gap is RN50 29.4 vs 33.7). Simulated score within ±1.1 at all 21
+checkpoints.
+
+**Pending:** `hpool16k2__noise-gauss20-iseed2` (queued) gives the 3-point spread = noise floor for every noise-start
+arm.
+
+---
+
+## F3. Pixels never freeze; they wander around a fixed distance from the start — supported (real + noise start)
+
+**Plain:** the images keep changing to the end, but after ~300 steps the changes go sideways and partly back and forth
+instead of further away from the start.
+
+**Evidence** (mean |Δpixel|, grey levels 0–255, 10 scored images):
+- Change per 50 steps halves after the first 50 (real 12.7 → 6.8; noise 17.7 → 13.3), then falls roughly with the
+  cosine lr to 0.05 at step 1000.
+- Distance from start flattens by ~300 (real 17.7 → 19.2 final; noise 32.1 → 35.8).
+- Net displacement step 300 → 1000: 10.7 (real) / 16.1 (noise), against a summed step-by-step path of ~38 / ~55.
+
+**Paths:** `snapshots/motion.json` per run; "How much the images still move" on the Live tab. JOURNAL 2026-11-07 11:20.
+
+---
+
+## F4. Shaking a converged set (restarts, kicks) costs more than it explores — supported
+
+**Plain:** jolting the images out of their basin loses accuracy that later steps do not win back; gentle per-step
+noise is about neutral.
+
+**Evidence** (vs the 500-step real control `hpool16k2__real20__it500`, ViT 55.58 / panel 52.34):
+- Langevin noise σ 0.005 (`it500-sgld005`): −0.60 / −1.94.
+- 4 warm restarts (`it500-wr4`): −6.53 / −9.04; each restart costs more as images settle.
+- Restarts + N(0, 0.08²) kicks (`it500-wr4-kick08`): −6.49 / −12.07; same ViT as restarts alone, panel −3 worse.
+- Continuing a finished set at full lr for 200 steps (`cont-real20__it200` probes): −6.8 to −8.2 ViT.
+
+**Open formulations (not run):** restart peak 0.001–0.003; σ ≤ 0.001; perturbation only in the first half.
+
+---
+
+## F5. More (and patch-coherent) pixel movement does not raise the final simulated score — tentative (one run)
+
+**Plain:** letting the gradient move whole patches (multi-scale pyramid) makes images move ~2.5× more and gives a big
+early lead, but the simulated score converges to the pixel run's level.
+
+**Evidence:** `hpool16k2__noise-gauss20__pyr` vs `gvardiol_v11`: simulated score +12.0 at step 50 (44.23 vs 32.27),
++1.5 at 200, level from 250, −1.4 at 950 (55.27 vs 56.62). Movement: 44.1 vs 17.7 grey levels in the first 50
+steps; distance from start 60.3 vs 35.0 at step 550.
+
+**Final (ViT):** 55.29 vs 55.27 for pixels (+0.02). VGG-16 28.95 vs 24.74, VGG-16-BN 37.46 vs 34.58 — small
+gains inside the init-seed spread (iseed1: 28.30 / 33.14); classic CNNs still lose 11–20 vs undistilled real (F1).
+Panel 50.53 vs 50.91 (−0.38; RN50 33.4 vs 29.4, ConvNeXt 57.7 vs 61.3, Swin 60.5 vs 62.1): the patch-stem
+evaluators lose a little, the classic CNNs gain a little — same direction as F1, inside the noise.
+`__gblur2` (Gaussian-blurred pixel gradient, σ 2): ViT 49.51 vs 55.27 (−5.76); sim plateau ~50 from step 450.
+Panel 42.06 vs 50.91 (−8.85; RN50 20.6, ConvNeXt 54.1, Swin 51.4 — worse on every architecture, incl. the classic
+CNN). Smoothing the *gradient* (same parameters) hurts everywhere; reparametrising (pyramid) does not.
+**Pending:** `__dct16-lr4x` (queued).
+
+---
+
+## F6. The first ~100–200 steps decide most of the final image, but which pattern does not matter — supported (lock-in) / tentative (no effect on score)
+
+**Plain:** by step 100 the images already point in the direction they will end up in; by step 200 about 60 % of the
+final change is done. Later steps refine, they rarely redirect.
+
+**Metric (per image, then mean over the 10 scored images):** with d_t = x_t − x_0 (pixels, 0–255),
+- *direction lock-in* = cos(d_t, d_T): how aligned the change so far is with the final change;
+- *share done* = ⟨d_t, d_T⟩ / ‖d_T‖²: fraction of the final change already made (projection).
+
+| run | t = 50 | 100 | 200 | 300 | 500 |
+|---|---|---|---|---|---|
+| `gvardiol_v3` (real, pixels) cos / share | 0.47 / 0.31 | 0.59 / 0.42 | 0.73 / 0.62 | 0.82 / 0.76 | 0.93 / 0.92 |
+| `gvardiol_v11` (noise, pixels) | 0.47 / 0.23 | 0.64 / 0.41 | 0.81 / 0.65 | 0.89 / 0.79 | 0.96 / 0.93 |
+| `noise-gauss20__pyr` (T = 950) | 0.71 / 0.52 | 0.81 / 0.67 | 0.89 / 0.82 | 0.93 / 0.89 | 0.97 / 0.96 |
+
+The pyramid locks in *earlier* (share 0.52 at step 50), consistent with its early lead and flat finish (F5).
+Domain-agnostic background: Adam's adaptive lr has very high variance in the first updates (Liu et al., ICLR 2020,
+RAdam); critical learning periods (Achille et al., ICLR 2019); primacy bias (Nikishin et al., ICML 2022). Our lr
+schedule has no warmup (cosine from step 0 at full lr 0.01).
+
+**Intervention (`__wu200`, 200-step linear lr warmup):** lock-in removed — cos / share at t = 50: 0.21 / 0.02, 100: 0.39 / 0.10,
+200: 0.67 / 0.39, 300: 0.81 / 0.63, 500: 0.93 / 0.87 (vs 0.47 / 0.23, 0.64 / 0.41, 0.81 / 0.65, 0.89 / 0.79, 0.96 / 0.93 without).
+Final ViT 54.98 vs 55.27 (−0.29), panel 50.73 vs 50.91 (−0.18; RN50 33.1 / ConvNeXt 57.4 / Swin 61.7) — tie on both. **So early-step dominance is real but, on this evidence, not
+what limits the final score** — tentative (one run, one seed); `__pyr-c2f150` and `__acc4u100` are the other two
+early-step formulations, the branch test (`__br-s*`) asks whether the early pattern is deterministic.
+`__pyr-c2f150` (only 4×4 / 8×8 grids learn before step 150): ViT 54.94 vs 55.27, panel 50.15 vs 50.91 — the second
+early-step formulation that ties.
+
+**Branch test (memory graph stage 0, 2026-11-08):** 4 branches `hpool16k2__noise-gauss20__br-s2…s5` from the same noise
+start, differing only in the outer seed (head draws, real batches, augmentations), stopped at step 100 of the 1000-step
+schedule. `outputs/branches/noise-gauss20_stage0/summary.json`.
+- They go in **different directions**: between-branch cos of the displacements 0.23 (step 10) → 0.31 (step 100); the
+  branches are 1.18× as far from each other as from the start (mean |Δ| 22.8 grey levels at step 100).
+- They are **equally good**: heads 0–2 at step 100: 44.61 / 44.59 / 44.60 / 44.71 (spread 0.12; `gvardiol_v11`, seed 1:
+  44.5). Selection heads 1016–1023 spread 1.64, confirmation heads 1024–1031 spread 1.68, and the two disagree on the
+  winner (selected `br-s2`, top on confirmation `br-s5`) — the differences between branches are evaluation noise.
+- **Plain:** which early pattern a run locks into is chosen by the random draws, not by the start, and it does not
+  matter — many quite different image sets are equally good. Choosing among early branches cannot raise the score.
+  Together with `__wu200` and `__pyr-c2f150` (lock-in changed, score unchanged), the early steps are not the bottleneck.
+- Pre-registered stage-1 rule (winner also top on confirmation, spread ≥ 1.0) **not met** → no stage-1 continuation
+  (user decides on anything further). Caveat: step 100 only; the branches might separate later (untested).
+
+---
+
+## F7. Rotating the images during distillation makes the set robust to a rotating evaluator, and to little else — tentative (one run, step 500)
+
+**Plain:** turning the images 90° every 5th update leaves the plain ViT score unchanged, but when the evaluator also
+trains with random 90° rotations, the set loses almost nothing (−0.3) while the plain set loses 2.9. The effect is
+specific: colour jitter and CutMix evaluators barely move, and the CNN/Swin panel is slightly lower.
+
+**Evidence** (step-500 sets of the 1000-step schedule; `hpool16k2__noise-gauss20__rot90e5@500` vs `gvardiol_v11@500`;
+baseline.py recipe, seeds 0–2):
+- ViT plain 54.29 vs 53.83 (+0.46).
+- ViT + random rot90 in the evaluator: 50.0 / 54.8 / 57.1 → 54.0 vs 48.3 / 50.9 / 53.7 → 50.9 (**+3.1, every seed
+  positive: +1.7 / +3.9 / +3.4**).
+- ViT + colour 52.4 vs 51.8; ViT + CutMix 40.4 vs 40.2 → unseen-aug mean 48.89 vs 47.63 (+1.26).
+- Panel 49.59 vs 50.94 (−1.35; RN50 32.9 vs 28.1, ConvNeXt 57.1 vs 60.1, Swin 58.8 vs 64.7).
+- Images (rotated back to the start frame) share the large layout with the unrotated run (cos of changes 0.47–0.59)
+  — more alike than two runs differing only in the outer seed (0.31). Adam moments rotated with the pixels.
+
+**Reading:** a symmetry the data already has changes texture, not layout, and buys robustness to exactly that
+symmetry in the evaluator. Under the pre-registered stacking rule it is not a win (no summary number ≥ +2; panel
+−1.35). My prediction (tie on the rot90 column too) was wrong.
+
+**Caveats:** one run, one init seed, stopped at step 500; panel loss −1.35 is at the noise floor; the rot90 gain may
+partly come from the evaluator applying rotations the set was trained in.
+
+**Update 2026-11-08 (two more arms):** `__rot90e5-adamkeep@500` (pixels rotated, Adam moments not) is worse everywhere (ViT 49.67, panel 43.85, ViT+rot90 50.7 — no rotation robustness), so the gain needs a clean frame change. `__icutmix05` (CutMix inside the simulated evaluator, 1000 steps) shows the same targeted pattern: ViT+CutMix 44.2 vs 41.4 (+2.8; per seed −0.4 / +2.4 / +6.4), but ViT −1.40, panel −2.35 (Swin −7.6).
+
+`__ocutmix-sc05` (same-class CutMix of the real scoring images) breaks the pattern the other way: worse on every yardstick, including the CutMix evaluator (ViT −2.24, panel −4.90, ViT+CutMix 40.5 vs 41.4). Mixing the *target* distribution does not transfer robustness; only changing the *simulated student's* training does (rot90 with Adam rotated, inner CutMix). **Would change it:** a replicate (init seed 1) without
+the rot90-evaluator gain; or a full 1000-step run where it disappears.
+
+
+## F8. Which real images score each update matters: favouring images the heads agree on helps transfer a little, favouring disputed ones hurts — tentative (one seed per arm)
+
+**Plain:** when the real images used to score each distillation step are tilted toward ones the random heads all
+classify the same way, the set transfers slightly better to other architectures; tilting toward images the heads
+disagree on makes it transfer worse.
+
+**Evidence (2026-11-09, noise init, vs `gvardiol_v11` 55.27 / 50.91 / 49.08):**
+- `hpool16k2__noise-gauss20__tilt-easy8` (`--tilt easy --tilt-power 8 --tilt-mix 0.25`): ViT 55.52 (+0.25), panel 52.52
+  (+1.61; RN50 +5.9, ConvNeXt −0.2, Swin −1.0), aug 49.49 (+0.41). Best noise-init arm on all three, below the +2 bar.
+- `hpool16k2__noise-gauss20__tilt-hard` (`--tilt hard --tilt-mix 0.5`): ViT 54.72 (−0.55), panel 48.78 (−2.13;
+  ConvNeXt −4.8, Swin −2.3), aug 48.52 (−0.56). Simulated score lagged −4 at step 150, level from step 300.
+
+**Caveats:** one distillation seed each; the easy-tilt panel gain is carried by RN50, the noisiest panel member
+(per-seed 36.7 / 42.0 / 27.3 vs 26.5 / 34.8 / 26.9). The simulated score did not separate the two arms at step 1000.
+
+**Would change it:** a second distillation seed of `tilt-easy8` (and of v11) — if the panel margin holds ≥ +1.5 with
+ConvNeXt/Swin flat, upgrade to supported; if it collapses, the RN50 gain was seed noise.

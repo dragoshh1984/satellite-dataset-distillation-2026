@@ -1,0 +1,39 @@
+{
+ "set": "none__real10",
+ "data": "outputs/runs/none__real10/eval_data",
+ "arch": "vit_b_16",
+ "aug": "rot90",
+ "seed": 1,
+ "lr": 3e-05,
+ "best_val_acc": 0.4782716049382716,
+ "best_epoch": 5,
+ "sec": 28.1,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3118622303009033,
+   "validation_accuracy": 0.18567901234567902
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.7833051681518555,
+   "validation_accuracy": 0.3358024691358025
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.4379515647888184,
+   "validation_accuracy": 0.4419753086419753
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.254360556602478,
+   "validation_accuracy": 0.4740740740740741
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.13583505153656,
+   "validation_accuracy": 0.4782716049382716
+  }
+ ],
+ "n_train": 10
+}

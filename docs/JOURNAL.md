@@ -1835,3 +1835,205 @@ Queue: `griezmann_v3`, `vitinha_v2` (already queued), then these six (≈ 2 h 15
   dct16 0.71 / 84 % at lr 0.01 → queued at lr 0.04 to match the pixel step size.
 - Queue (front): `hpool16k2__noise-gauss20__pyr`, `…__gblur2`, `…__dct16-lr4x` (1000 it, init gaussian_n20_s0),
   then iseed2 and the rest. Live page compares them to gvardiol_v3 / v11 automatically.
+
+## 2026-11-07 14:40 — `hpool16k2__noise-gauss20-iseed1` finished (ViT); `__pyr` started
+- Noise start drawn with seed 1 (gaussian_n20_s1_p0), otherwise = gvardiol_v11. ViT seeds 0/1/2: 51.60 / 55.68 /
+  58.20 → mean 55.16 (seed-0 init: 55.27, Δ −0.11; vs real gvardiol_v3: −4.00). Sim curve within ±1.1 of seed 0 at all
+  21 checkpoints, final 950-step 56.75 vs 56.62. First read: the Gaussian init draw is not a meaningful noise source;
+  iseed2 will give the 3-point spread. Panel relaunched for it.
+- `hpool16k2__noise-gauss20__pyr` started 14:33: config param = pyramid, sizes 4/8/16/32/64, step 22, grad norm 1.10,
+  12.9 s/step (≈ pixel runs), no errors.
+- 14:50 panel for `noise-gauss20-iseed1`: RN50 33.7 / ConvNeXt-T 61.4 / Swin-T 60.9 → 52.01 (seed-0 init 50.91: +1.10,
+  mostly RN50 +4.3). Two init seeds: ViT 55.27 / 55.16, panel 50.91 / 52.01.
+- 14:50 `__pyr` step 50: sim 44.23 vs 32.27 for gvardiol_v11 at step 50 (+12.0); images moved 44.1 grey levels in the
+  first 50 steps (pixels: 17.7).
+
+## 2026-11-07 17:20 — VGG diagnostic: is the ResNet-50 gap batch norm or the classic-CNN stem? (user)
+- `eval_cross_arch.py` gains `vgg16` / `vgg16_bn` (diagnostic only, not in the panel). Same baseline.py recipe.
+  lr chosen on `none__real10` only (sweep 1e-5…1e-3, seeds 0–2, `outputs/smoke_runs/vgg_diag/lrsweep_*`):
+  vgg16 3e-4 = 49.36 (1e-4: 49.28), vgg16_bn 3e-4 = 48.59. Scores in `outputs/smoke_runs/vgg_diag/main/`.
+- Mean over seeds 0–2 (Δ vs undistilled `none__real10`):
+  | set | VGG-16 (no norm) | VGG-16-BN | RN50 | ConvNeXt-T | Swin-T |
+  | none__real10 | 49.36 | 48.59 | 32.23 | 57.89 | 52.25 |
+  | gvardiol_v3 (real start) | 33.70 (−15.7) | 46.84 (−1.8) | 26.81 (−5.4) | 67.42 (+9.5) | 69.21 (+17.0) |
+  | gvardiol_v11 (noise s0) | 24.74 (−24.6) | 34.58 (−14.0) | 29.40 (−2.8) | 61.28 (+3.4) | 62.06 (+9.8) |
+  | noise-gauss20-iseed1 | 28.30 (−21.1) | 33.14 (−15.5) | 33.70 (+1.5) | 61.42 (+3.5) | 60.92 (+8.7) |
+- Read: VGG-16 has no batch norm and is hurt the most, so batch norm is not the cause; the BN variant is hurt less.
+  Both classic small-filter CNNs lose versus 10 undistilled real images while the patchify-stem / LayerNorm nets
+  (ConvNeXt, Swin) gain. Supports the user's stem hypothesis: ViT-distilled images do not carry what a classic CNN
+  stem uses, and noise starts are worse for it. Seed spread is large (VGG-16 on v3: 19.7–43.2), so treat the sizes
+  as rough; the sign is consistent across 3 distilled sets. Pyramid set to be added when it finishes.
+
+## 2026-11-07 18:35 — findings register for the paper (user request)
+- New `docs/RESEARCH_FINDINGS.md`: F1 stem gap (classic-CNN evaluators do not gain from ViT-distilled images, BN not
+  the cause), F2 noise-init draw irrelevant (tentative), F3 pixels wander but do not freeze, F4 restarts/kicks cost
+  more than they explore, F5 more/coherent movement does not raise the simulated score (tentative). CLAUDE.md
+  "Research goal" now points to it; plan Results section links it.
+
+## 2026-11-07 18:55 — early-step lock-in: metric (F6) + two fixes queued (user)
+- Metric in RESEARCH_FINDINGS F6: cos(x_t − x_0, x_T − x_0) and projected share of the final change. Pixels: share
+  0.41–0.42 at step 100, 0.62–0.65 at 200; pyramid 0.67 at 100.
+- Distiller (backup tmp/distiller_before_warmup.py): `--warmup W` (LinearLR from lr/W, then cosine over iters − W;
+  single cycle only), `--optim radam`, `--pyr-fine-start S --pyr-coarse-max 8` (pyramid levels > 8 get grad = None
+  before S, so Adam skips them and their state starts at unfreeze). Smoke `outputs/smoke_runs/early_{wu,radam,c2f}`
+  (6 it): clean; lr ramps 1/3 → 1 over 3 steps; fine levels frozen for steps 0–2.
+- Queued at the front (after the running `__gblur2`): `hpool16k2__noise-gauss20__wu200`,
+  `hpool16k2__noise-gauss20__pyr-c2f150` (1000 it, noise s0). Backup `pending_before_early_arms_2026-11-07.tsv`.
+
+## 2026-11-07 18:50 — `hpool16k2__noise-gauss20__pyr` finished (ViT)
+- ViT seeds 0/1/2: 53.21 / 55.58 / 57.09 → 55.29; vs gvardiol_v11 (pixels, same start) +0.02; vs real −3.87.
+  Same final score despite 2.5× more movement and +12 sim at step 50 (F5). Panel relaunched; VGG diagnostic queued
+  behind it. `__gblur2` running (step 28, clean).
+- 18:55 VGG diagnostic for `__pyr` (lr 3e-4): VGG-16 32.2 / 24.6 / 30.1 → 28.95 (gvardiol_v11 24.74, +4.2);
+  VGG-16-BN 44.1 / 30.5 / 37.7 → 37.46 (34.58, +2.9). Inside the init-seed spread seen on noise starts (iseed1:
+  28.30 / 33.14), so not a demonstrated stem fix; still −20 / −11 vs undistilled real.
+- 19:00 `__pyr` panel done: RN50 33.4 / ConvNeXt 57.7 / Swin 60.5 → 50.53 (vs gvardiol_v11 −0.38, vs real −3.95).
+  Results row filled; F5 updated.
+
+## 2026-11-07 22:40 — `hpool16k2__noise-gauss20__gblur2` finished (ViT)
+- ViT seeds 0/1/2: 48.07 / 51.56 / 48.91 → 49.51; vs gvardiol_v11 −5.76, vs real −9.65. Sim curve −6 at step 100,
+  plateau ~50 from step 450 (pixels kept climbing to ~56). Blurring the gradient (σ 2) with unchanged Adam/lr slows
+  and caps the fit; the pyramid reparametrisation did not. Panel relaunched. F5 updated. Next: `__wu200`.
+- 22:50 `__gblur2` panel: RN50 20.6 / ConvNeXt 54.1 / Swin 51.4 → 42.06 (vs gvardiol_v11 −8.85, vs real −12.42). Worse on
+  every evaluator incl. RN50, so smoother gradients do not help classic CNNs (F1/F5). `__wu200` at step 58, clean.
+
+## 2026-11-07 23:45 — memory graph stage 0 + gradient accumulation queued (user)
+- Distiller (backup tmp/distiller_before_graph.py): `--state-every`, `--stop-at`, `--resume-state`, `--accum/--accum-until`.
+  Watcher stops at `stop_at` (backup tmp/watch_before_stopat.py). Smoke `outputs/smoke_runs/graph_{a,b,c,d}` (8 it):
+  resume from it_0004 reproduces the straight run exactly (max |Δpixel| 0); stop-at keeps the 8-step schedule; accum 2
+  doubles step time (≈ 36 vs 18 s).
+- Queued after `__pyr-c2f150` (backup `pending_before_graph_2026-11-07.tsv`): `__br-s{2..5}` (stage 0, 100 steps,
+  heads 0–2 + 1016–1031) and `__acc4u100`. New `scripts/analyze_branches.py`. Stage-1 rule in the plan.
+- 23:40 Incident: my graph smoke runs (23:25–23:35, ~14 GB) shared the GPU with `__wu200`; its watcher's step-250
+  official (seed-42) eval hit CUDA OOM and the watcher exited. Training unaffected. Watcher restarted by hand (resumes
+  from official.jsonl; step-250 official point lost, context only). Lesson: no GPU smoke runs while a run + watcher are
+  live unless memory is checked first.
+
+## 2026-11-08 02:45 — `hpool16k2__noise-gauss20__wu200` finished (ViT)
+- ViT 51.75 / 54.89 / 58.30 → 54.98; vs gvardiol_v11 −0.29 (tie), vs real −4.18. Lock-in metric (F6): share of final
+  change done by step 100 = 0.10 (vs 0.41 without warmup), by 200 = 0.39 (vs 0.65) — warmup removes early dominance,
+  the score is unchanged. Panel relaunched (PID 1861461). `__pyr-c2f150` started cleanly (fine levels frozen, step 28).
+- 02:50 `__wu200` panel: RN50 33.1 / ConvNeXt 57.4 / Swin 61.7 → 50.73 (vs gvardiol_v11 −0.18). Tie on both yardsticks.
+
+## 2026-11-08 06:30 — `hpool16k2__noise-gauss20__pyr-c2f150` finished (ViT)
+- ViT 52.47 / 54.72 / 57.63 → 54.94; vs gvardiol_v11 −0.33, vs __pyr −0.35, vs real −4.22: tie. Coarse-only phase (4/8
+  grids, steps < 150) reached sim 26; after unfreeze it caught up by step 300. Second early-step formulation that ties
+  (with __wu200). Panel relaunched. Stage-0 branch `__br-s2` started 06:25.
+- 06:40 `__pyr-c2f150` panel: RN50 32.0 / ConvNeXt 55.6 / Swin 62.8 → 50.15 (vs gvardiol_v11 −0.76). Tie on both.
+
+## 2026-11-08 08:25 — 90° rotation arms (user)
+- New distiller flags `--rot90-every N` (rotate all pixel images 90° before updates N-1, 2N-1, …) and
+  `--rot90-adam {rotate,keep}`. Backup `tmp/distiller_before_rot90.py`. CPU check: with Adam rotated the trajectory equals
+  a never-rotated run whose loss sees rot90 of the image (max |Δ| 0); `keep` differs (0.12). No GPU smoke yet (branch
+  `__br-s5` live).
+- Queued after `__acc4u100`: `hpool16k2__noise-gauss20__rot90e5` and `__rot90e5-adamkeep` (backup
+  `outputs/queue/pending_before_rot90_2026-11-08.tsv`).
+- 08:20 user: rot90 arms moved to the front of the queue (start after `__br-s5`, ~08:35), `__acc4u100` behind them. First 10 steps checked live instead of a GPU smoke.
+
+## 2026-11-08 08:40 — memory graph stage 0 result; tilted outer sampling arms (user)
+- Branches `br-s2…s5` (same noise start, outer seeds 2–5, 100 steps): heads 0–2 44.61 / 44.59 / 44.60 / 44.71; select
+  spread 1.64, confirm spread 1.68, selected `br-s2` ≠ confirm-top `br-s5` → stage-1 rule not met, nothing queued.
+  Displacements between branches: cos 0.31 at step 100, relative distance 1.18. Different patterns, same quality →
+  F6 updated (`docs/RESEARCH_FINDINGS.md`). Summary `outputs/branches/noise-gauss20_stage0/summary.json`.
+- Gate for hard/easy outer sampling (`tmp/hard_gate.py`, val only, predictions of the 3 evaluator seeds' best.pt;
+  `outputs/smoke_runs/hard_gate/summary.json`): val agreement bands < 0.5 / 0.5–0.9 / 1.0 = 13 / 25 / 62 % of val.
+  `gvardiol_v11` acc 26.6 / 46.5 / 64.8 per band, share of errors 0.21 / 0.30 / 0.49; `gvardiol_v3` 28.4 / 47.5 / 70.2,
+  0.23 / 0.32 / 0.45. Half the errors are on clear (agreement 1) images → room for both arms. Overall 55.24 / 59.07
+  reproduces the ViT means (eval path checked).
+- New `--outer-sampling tilt --tilt {hard,easy} --tilt-power γ --tilt-mix ε` (class shares kept exactly, loss not
+  re-weighted). Backup `tmp/distiller_before_tilt.py`. Strength matched: hard (γ 1, ε 0.5) P(agree = 1) 0.62 → 0.45,
+  P(agree < 0.5) 0.10 → 0.21; easy (γ 8, ε 0.25) 0.62 → 0.79, 0.10 → 0.03.
+- Queued after `__rot90e5-adamkeep`: `hpool16k2__noise-gauss20__tilt-hard`, `__tilt-easy8` (backup
+  `outputs/queue/pending_before_tilt_2026-11-08.tsv`). `__rot90e5` started 08:34.
+
+## 2026-11-08 08:58 — unseen-augmentation evaluators; inner CutMix arm (user)
+- `scripts/eval_cross_arch.py --augs {baseline,rot90,color,cutmix}` (backup `tmp/eval_cross_arch_before_aug.py`); panel
+  lane runs ViT-B/16 × {rot90, color, cutmix} × seeds 0–2 for every set after the main panel (`run_panel.sh`, backup
+  `tmp/run_panel_before_aug.sh`). ~28 s per cell, ~4 min per set. Smoke `outputs/smoke_runs/aug_eval/none__real10`:
+  44.4 / 42.3 / 32.1 (seed 0). Panel lane relaunched 08:58 (PID 2357320).
+- `src/landcover/dd2018.py`: `sample_cutmix` + `mix` through batch_loss_terms / batch_grad / train_forward /
+  train_backward (backup `tmp/dd2018_before_cutmix.py`). Distiller `--inner-cutmix P` (training unrolls only, own RNG).
+  CPU check `tmp/cutmix_grad_test.py`: train_backward = direct autograd (rel. err 0.0 with CutMix, 1.5e-8 without).
+- Queued `hpool16k2__noise-gauss20__icutmix05` after `__tilt-easy8` (backup `pending_before_cutmix_2026-11-08.tsv`).
+- 09:20 user: real same-class CutMix in the objective. Distiller `--outer-cutmix-sc P` (backup
+  `tmp/distiller_before_ocutmix.py`): per outer step, each real image with probability P gets a box from a same-class
+  train image (own RNG `omix`); all outer views (main, nested, worst-branch, single-run paths) read it via `real01`.
+  CPU logic check `tmp/ocutmix_test.py`: partners same class, 53 % of images mixed at P 0.5, mean pasted area 0.32
+  (border clipping), box/outside pixels exact, chunk offsets exact. Logs `ocutmix_area`. Queued
+  `hpool16k2__noise-gauss20__ocutmix-sc05` after `__icutmix05` (backup `pending_before_ocutmix_2026-11-08.tsv`).
+- 09:25 user: "If any succeed we should modify next in queue as well". Stacking rule written into the plan (section
+  "Stacking rule"): a win (≥ 2.0 on ViT, panel or unseen-aug mean, no loss > 1.3 on another) is added to every compatible
+  queued arm not yet started; the winner becomes their control.
+- 09:50 unseen-aug controls: gvardiol_v11 rot90/colour/CutMix 52.7 / 53.1 / 41.4 → 49.08; gvardiol_v3 56.0 / 56.0 / 44.6 → 52.19; none__real10 46.2 / 43.4 / 40.4 → 43.34.
+- 10:00 user: CutMix arms first. Queue order now `__icutmix05`, `__ocutmix-sc05`, `__rot90e5-adamkeep`, `__tilt-hard`, `__tilt-easy8`, then the rest (backup `pending_before_cutmix_first_2026-11-08.tsv`).
+- 10:15 user: stop `__rot90e5` at step 500, run `__rot90e5-adamkeep` next, then CutMix. Helper `tmp/stop_rot90_at500.sh`
+  (background) waits for the step-500 snapshot, kills the distiller by PID 2328192 (runner then stops its watcher and
+  pops the next line), scores the step-500 set like `gvardiol_v11/probe500` (eval_set.py + baseline.py seeds 0–2 →
+  `<run>/probe500/`), and registers `gvardiol_v11@500` and `hpool16k2__noise-gauss20__rot90e5@500` for the panel and
+  the unseen-augmentation evaluators. `__rot90e5-adamkeep` now first, with `--stop-at 500` (same 1000-step schedule,
+  stops at 500 → like-for-like with both @500 sets); backup `pending_before_adamkeep_first_2026-11-08.tsv`.
+- 10:45 Augmented panel complete: 22 sets × 9 cells, no errors. GPU smoke of the new flags (tilt, inner CutMix,
+  outer same-class CutMix) next to the live run failed on memory even capped at 8 GB (`set_per_process_memory_fraction`;
+  the cap protected `__rot90e5`, which kept training). Moved to the queue instead: `smoke__newflags` is now the first
+  line (runs in the GPU gap after `__rot90e5` stops, ~2 min; script `outputs/smoke_runs/newflags/smoke_newflags.py`,
+  outputs `outputs/smoke_runs/newflags/{a,b}`; writes an empty config.json so the runner's watcher exits).
+  Backup `pending_before_smoke_2026-11-08.tsv`. Checked before `__icutmix05` starts (~13:45).
+
+## 2026-11-08 11:30 — `__rot90e5` stopped at 500; @500 ViT
+- Stopped by the helper at 11:26 (exit 143, as intended); the runner moved on to `smoke__newflags`.
+- ViT @500 (step-500 set, baseline.py seeds 0–2): 51.09 / 54.64 / 57.14 → **54.29**; `gvardiol_v11@500` 51.09 / 54.22 /
+  56.17 → 53.83: **+0.46, tie**. Sim score caught up from −2.2 (step 100) to level from step 300 (53.54 vs 53.35 at 400).
+- Both @500 sets registered; panel lane relaunched (PID 2576202) for RN50/ConvNeXt/Swin and the rot90/colour/CutMix ViTs.
+- Smoke `smoke__newflags` part a (tilt hard + inner + outer CutMix) running cleanly: outer_loss 7.3 → 6.3, finite grads,
+  `ocutmix_area` 0.11–0.19 of all outer pixels (expected ≈ 0.5 × 0.32 = 0.16), 8.7 GB.
+- 11:40 `smoke__newflags` passed (exit 0): part a (tilt hard + inner + outer CutMix) and part b (tilt easy γ 8, mix 0.25: P(agree = 1) 0.794, P(< 0.5) 0.033) ran 6 steps each, outer loss falling (a 7.28 → 6.28, b → 5.80), 8.7 GB. `__rot90e5-adamkeep` started 11:35, first rotation logged at step 4. Panel @500: `gvardiol_v11@500` RN50 28.1 / ConvNeXt 60.1 / Swin 64.7 → 50.94, aug 50.9 / 51.8 / 40.2 → 47.63; `rot90e5@500` 32.9 / 57.1 / 58.8 → 49.59 (aug pending).
+- 11:50 `rot90e5@500` unseen-aug: rot90 / colour / CutMix 54.0 / 52.4 / 40.4 → 48.89 vs `gvardiol_v11@500` 50.9 / 51.8 /
+  40.2 → 47.63. Rot90 evaluator per seed 50.0 / 54.8 / 57.1 vs 48.3 / 50.9 / 53.7 (+1.7 / +3.9 / +3.4). Stacking rule:
+  no win (ViT +0.46, panel −1.35, aug mean +1.26) → queue unchanged. New finding F7 (tentative) in RESEARCH_FINDINGS.
+
+## 2026-11-08 13:40 — `__rot90e5-adamkeep` done (500 steps)
+- ViT seeds 0–2: 46.99 / 50.81 / 51.21 → **49.67**; vs `gvardiol_v11@500` 53.83 (**−4.16**), vs `rot90e5@500` 54.29 (−4.62).
+  Sim at 500: 50.82 vs 55.42 (v11) / 54.93 (rot90e5). Behind from step 50 (25.1 vs 32.3) and never closed below ~3.7.
+- Reading: rotating the pixels without rotating Adam's first/second moments leaves momentum pointing in the old frame;
+  every rotation is followed by updates partly undoing it. Rotating the state is what makes rot90 a pure frame change (F7).
+- Panel lane relaunched for this set. Runner moved to `__icutmix05` (13:36).
+- 13:50 `adamkeep` panel: RN50 24.6 / ConvNeXt 52.1 / Swin 54.9 → 43.85 (−7.09 vs v11@500); unseen-aug rot90 / colour / CutMix 50.7 / 48.3 / 36.5 → 45.17 (−2.46). Worse on every evaluator, including the rot90 one.
+
+## 2026-11-08 17:40 — `__icutmix05` done (1000 steps)
+- ViT seeds 0–2: 50.42 / 54.91 / 56.27 → **53.87** vs `gvardiol_v11` 52.00 / 55.46 / 58.35 → 55.27 (**−1.40**; lower on all 3).
+  Sim lagged v11 by 2–3 from step 100 to 1000 (54.10 vs 56.62 at 950). Note: no step-500 probe for queue runs (earlier
+  status said there would be — wrong); the comparison is final vs final.
+- Panel lane relaunched (main panel + rot90/colour/CutMix ViTs). Verdict waits on panel and the CutMix-evaluator column.
+- Runner started `__ocutmix-sc05` 17:33.
+- 17:50 `icutmix05` panel: RN50 32.7 / ConvNeXt 58.4 / Swin 54.5 → 48.56 vs v11 50.91 (−2.35). Unseen-aug rot90 / colour /
+  CutMix 50.7 / 51.9 / 44.2 → 48.94 vs 49.08. CutMix evaluator per seed 38.0 / 43.9 / 50.7 vs 38.4 / 41.5 / 44.3 (+2.8 mean,
+  but seed 0 −0.4: spread is large). Stacking rule: no win → queue unchanged. Pattern matches F7: training under a
+  transform buys robustness to that transform in the evaluator and costs elsewhere (Swin −7.6).
+
+## 2026-11-08 21:30 — `__ocutmix-sc05` done (1000 steps)
+- ViT seeds 0–2: 49.68 / 53.83 / 55.58 → **53.03** vs `gvardiol_v11` 55.27 (**−2.24**, lower on every seed). Sim tracked
+  v11 within 1–2 for most of the run (best −0.35 at 800) but ended 54.09 vs 56.71. Sim ≠ ViT ranking here: it beat
+  `icutmix05` on sim at most checkpoints yet ends 0.84 below it on ViT.
+- `ocutmix_area` logged throughout (≈0.15–0.17). Panel lane relaunched. Runner started `__tilt-hard` 21:29.
+- 21:40 `ocutmix-sc05` panel: RN50 26.5 / ConvNeXt 53.8 / Swin 57.8 → 46.01 (−4.90 vs v11); unseen-aug 50.3 / 51.5 / 40.5 → 47.43 (−1.65). Worse everywhere, including the CutMix evaluator. Stacking rule: no win. F7 updated.
+- 22:15 User: keep the pyramid idea in mind (parked, not dead). Added to the plan's "Later arms" with the untested parts (matched lr, real start, 2nd seed, level sets); first run on revisit = pyramid + matched lr on real20.
+- 22:25 Added the token-pyramid (VAR / TiTok / FlexTok) notes to the parked pyramid entry, and a new planning section "Latent / feature-map-level distillation" (user idea): prior work GLaD, H-GLaD, LD3M, D4M, HaBa, IDC, FreD; cheapest version = SD-VAE latents 4×8×8; checkpoint provenance to verify. Not queued.
+- 22:30 Latent-distillation idea moved to its own backlog file docs/NEXT_STEPS_latent_distillation.md (user: queue later if experiments run dry); plan keeps a pointer.
+
+## 2026-11-08 22:45 — stopped for the night (user: shutdown)
+- Stopped by PID: runner 3515167, `__tilt-hard` distiller (3363192/93/99) at step ~300 of 1000, its watcher
+  (3363191/98). Panel lane was idle. GPU back to 1.6 GB (desktop only). No state file (run had no `--state-every`), so
+  `__tilt-hard` restarts from step 0: re-inserted as line 1 of `pending.tsv` (19 lines; backup
+  `pending_before_shutdown_2026-11-08.tsv`); partial dir kept as `outputs/runs/_aborted_hpool16k2__noise-gauss20__tilt-hard_step300`
+  (sim at 250: 50.69 vs v11 52.24).
+- Status cron deleted. Resume tomorrow: `nohup scripts/run_queue.sh >> outputs/queue/runner.log 2>&1 &`, then
+  re-create the 10-min status loop.
+- 07:22 2026-11-09: resumed (user). Runner restarted (PID 12649), `__tilt-hard` restarting from step 0; overview server restarted; 10-min status cron re-created.
+- 07:25 The re-queued `__tilt-hard` line (rebuilt from history.tsv, which splits the command across two lines) had an unbalanced quote and failed instantly; the runner went on to `__tilt-easy8` (running, left alone). Correct line restored from `pending_before_smoke_2026-11-08.tsv` as line 1 of pending.tsv (syntax-checked with bash -n; backup `pending_before_tiltfix_2026-11-09.tsv`). Empty failed run dir removed. Lesson: never rebuild queue lines from history.tsv; take them from a pending backup.
+- 10:44 Queue reordered (user): init runs moved up to right after `__tilt-hard`: `cov-gauss20`, `noise-gauss20-iseed2`, `hagn-gauss20`; rest unchanged in order (stage-1 → rotating pairs kept adjacent). Backup `pending_before_initfirst_2026-11-09.tsv`.
+- 11:20 2026-11-09 — `hpool16k2__noise-gauss20__tilt-easy8` finished (11:14). ViT seeds 0–2: 51.38 / 55.83 / 59.36 → 55.52 vs control `gvardiol_v11` 52.00 / 55.46 / 58.35 → 55.27 (+0.25, within seed noise; 2 of 3 seeds up). Sim val acc (unseen heads) tracked v11 within ±1 the whole run (56.21 vs 56.71 at step 1000). Not a win on ViT; panel + unseen-aug pending (panel lane relaunched 11:18). `__tilt-hard` started 11:14, tilt printout identical to the aborted run (P(a<0.5) 0.212, P(a=1) 0.445), no traceback.
+- 11:30 2026-11-09 — panel for `__tilt-easy8` done (11:25). Panel 35.3 / 61.1 / 61.1 → 52.52 vs v11 50.91 (+1.61); unseen-aug 53.5 / 52.7 / 42.3 → 49.49 vs 49.08 (+0.41); ViT +0.25. First noise-init arm ahead of `gvardiol_v11` on all three numbers, but below the +2 win bar. Panel gain comes entirely from RN50 (+5.9, 2 of 3 seeds clearly up; RN50 is the noisiest panel member), ConvNeXt −0.2, Swin −1.0. Reading: dropping disputed images from the outer batch helps the weakest (CNN) evaluator most. Next informative check would be a second seed of this arm (not queued; user's call). `__tilt-hard` training (step ~40), ViT ~15:00.
+- 15:20 2026-11-09 — `hpool16k2__noise-gauss20__tilt-hard` finished (15:10). ViT seeds 0–2: 51.53 / 55.31 / 57.33 → 54.72 vs `gvardiol_v11` 55.27 (−0.55, all 3 seeds slightly down) and vs `tilt-easy8` 55.52. Sim lagged −4 at step 150, level from step 300, 55.51 vs 56.71 at step 1000. Panel relaunched 15:18. `cov-gauss20` started 15:10: coverage pre-train running (3000 iters, ~10 min), new code path starts cleanly (no traceback, loss logged).
+- 15:30 2026-11-09 — panel for `__tilt-hard` done: 30.0 / 56.5 / 59.8 → 48.78 vs v11 50.91 (−2.13, beyond the −1.3 loss bar); aug 52.0 / 52.7 / 40.8 → 48.52 (−0.56). Clean contrast with `__tilt-easy8` (+1.61 panel, +0.41 aug): weighting the outer batch toward images the heads agree on helps transfer slightly; toward disputed images hurts ConvNeXt (−4.8) and Swin (−2.3). Single seed each. `cov-gauss20` distillation started 15:24; coverage pre-train ended cleanly (3000 iters, loss 5.11 → 1.20, mean_cos 0.98 → 0.03); sim at step 0 already 31.4 (noise init 11.3).
+- 15:24–19:00 2026-11-09 — `hpool16k2__cov-gauss20` (coverage-pretrained Gaussian init, first init arm) training. Sim (unseen heads) vs `gvardiol_v11`: step 0 31.4 vs 11.3, step 50 46.3 vs 32.3 (+14), step 100 48.1 vs 44.5, step 150 50.3 vs 49.9; from step 150 on within ±1.6 of v11 (step 900 55.05 vs 56.44). Head start from the pre-train washes out by ~150 steps. Image check (user asked, 16:50; grid in the session scratchpad): coverage-init images are already scene-like (textures, field patches, roads, blocks; saturated), but by step 350 the run's images show nearly the same scenes and layouts as `gvardiol_v11` at step 350 (diagonal highway, industrial roofs, field grids, river), with slightly more leftover speckle — distillation overwrites most of the pre-train content. ViT/panel verdict pending (~19:20).
+- 19:10 2026-11-09 — findings register: added F8 (outer-batch tilt: easy helps panel +1.61 mostly via RN50, hard hurts −2.13; tentative, one seed each). New `scripts/build_leaderboard.py` → `docs/LEADERBOARD.md` (all panel-scored sets on ViT / panel / unseen-aug with deltas vs `gvardiol_v11` and `gvardiol_v3`; regenerate after each panel). `.gitignore` now whitelists small run records (configs, evaluator histories, panel JSONs, queue files, init-set meta) so experiments are reproducible from git; images, checkpoints and training logs stay ignored. Committed and pushed to `main` at the user's request.

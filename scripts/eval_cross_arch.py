@@ -11,6 +11,11 @@ nn.Linear(·, 10). No checkpoint and no test predictions are written. `--archs v
 validation curve (sanity check against an existing eval_seed<s>/history.json).
 
 The panel (rn50, ConvNeXt-T, Swin-T) is evaluation-only by project rule: never used in any training objective.
+Unseen-augmentation evaluators (`--augs`, 2026-11-08): the same recipe with one augmentation baseline.py never uses
+added to its training (validation untouched): `rot90` (random multiple of 90° before the crop), `color` (ColorJitter
+0.3/0.3/0.3/0.05 before the crop), `cutmix` (torchvision CutMix α = 1 on every batch, soft-target CE). Meant for
+`--archs vit_b_16` (lr 3e-5 = baseline.py). They test robustness of a set to evaluator augmentations; no set is ever
+selected on them. Files: <arch>-<aug>_s<seed>.json (`baseline` = no suffix).
 Output: outputs/cross_arch/<name>/<arch>_s<seed>.json = {arch, seed, lr, history, best_val_acc, best_epoch}; existing
 files are skipped, so the script can be re-run to fill gaps.
 """
@@ -26,7 +31,8 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
-from torchvision import models
+from torchvision import models, transforms
+from torchvision.transforms import v2
 
 REPO = Path(__file__).resolve().parents[1]
 OUT_ROOT = REPO / "outputs" / "cross_arch"
@@ -53,19 +59,35 @@ def build_model(arch: str, num_classes: int) -> nn.Module:
     elif arch == "swin_t":
         model = models.swin_t(weights=models.Swin_T_Weights.IMAGENET1K_V1)
         model.head = nn.Linear(model.head.in_features, num_classes)
+    elif arch in ("vgg16", "vgg16_bn"):  # diagnostic only (stem vs BatchNorm question), never in the panel
+        weights = models.VGG16_Weights.IMAGENET1K_V1 if arch == "vgg16" else models.VGG16_BN_Weights.IMAGENET1K_V1
+        model = getattr(models, arch)(weights=weights)
+        model.classifier[6] = nn.Linear(model.classifier[6].in_features, num_classes)
     else:
         raise ValueError(f"unknown arch {arch}")
     return model
 
 
-def train_one(data: Path, arch: str, seed: int, lr: float, device: torch.device) -> dict:
-    """baseline.train with build_model swapped; returns the per-epoch history."""
+AUGS = ("baseline", "rot90", "color", "cutmix")
+
+
+def rot90_random(im):
+    return im.rotate(90 * random.randrange(4))  # python RNG: seeded per run / per worker like baseline.py's own augs
+
+
+def train_one(data: Path, arch: str, seed: int, lr: float, device: torch.device, aug: str = "baseline") -> dict:
+    """baseline.train with build_model swapped (and optionally one extra train augmentation); per-epoch history."""
     args = argparse.Namespace(batch_size=32, workers=2, device=str(device), seed=seed)
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
     classes = json.loads((data / "classes.json").read_text())
     train_data = baseline.Images(data, "train", classes, augment=True)
+    if aug == "rot90":
+        train_data.transform = transforms.Compose([transforms.Lambda(rot90_random), train_data.transform])
+    elif aug == "color":
+        train_data.transform = transforms.Compose([transforms.ColorJitter(0.3, 0.3, 0.3, 0.05), train_data.transform])
+    cutmix = v2.CutMix(alpha=1.0, num_classes=len(classes)) if aug == "cutmix" else None
     val_data = baseline.Images(data, "validation", classes)
     if {r["filename"] for r in train_data.rows} & {r["filename"] for r in val_data.rows}:
         raise ValueError("Training and validation filenames overlap")
@@ -82,7 +104,10 @@ def train_one(data: Path, arch: str, seed: int, lr: float, device: torch.device)
         for images, labels, _ in train_loader:
             images, labels = images.to(device), labels.to(device)
             optimizer.zero_grad(set_to_none=True)
-            loss = loss_fn(model(images), labels)
+            targets = labels
+            if cutmix is not None:
+                images, targets = cutmix(images, labels)  # targets: (B, C) mixing weights
+            loss = loss_fn(model(images), targets)
             loss.backward()
             optimizer.step()
             loss_sum += loss.item() * len(labels)
@@ -100,6 +125,8 @@ def main() -> None:
     p.add_argument("--archs", nargs="+", default=["resnet50", "convnext_tiny", "swin_t"])
     p.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     p.add_argument("--lr-override", nargs="*", default=[], help="arch=lr; fallback rule only (chosen on the real control)")
+    p.add_argument("--augs", nargs="+", choices=AUGS, default=["baseline"],
+                   help="evaluator train augmentation(s) on top of baseline.py's; see the module docstring")
     p.add_argument("--device", default="cuda")
     p.add_argument("--out-root", type=Path, default=OUT_ROOT)
     args = p.parse_args()
@@ -114,19 +141,20 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device(args.device)
     for arch in args.archs:
-        for seed in args.seeds:
-            out = out_dir / f"{arch}_s{seed}.json"
-            if out.exists():
-                continue
-            t0 = time.time()
-            res = train_one(args.data, arch, seed, lrs[arch], device)
-            best = max(res["history"], key=lambda h: h["validation_accuracy"])
-            rec = {"set": args.name, "data": str(args.data), "arch": arch, "seed": seed, "lr": lrs[arch],
-                   "best_val_acc": best["validation_accuracy"], "best_epoch": best["epoch"],
-                   "sec": round(time.time() - t0, 1), **res}
-            out.write_text(json.dumps(rec, indent=1) + "\n")
-            print(json.dumps({k: rec[k] for k in ("set", "arch", "seed", "lr", "best_val_acc", "best_epoch", "sec")}),
-                  flush=True)
+        for aug in args.augs:
+            for seed in args.seeds:
+                out = out_dir / f"{arch}{'' if aug == 'baseline' else '-' + aug}_s{seed}.json"
+                if out.exists():
+                    continue
+                t0 = time.time()
+                res = train_one(args.data, arch, seed, lrs[arch], device, aug)
+                best = max(res["history"], key=lambda h: h["validation_accuracy"])
+                rec = {"set": args.name, "data": str(args.data), "arch": arch, "aug": aug, "seed": seed, "lr": lrs[arch],
+                       "best_val_acc": best["validation_accuracy"], "best_epoch": best["epoch"],
+                       "sec": round(time.time() - t0, 1), **res}
+                out.write_text(json.dumps(rec, indent=1) + "\n")
+                print(json.dumps({k: rec[k] for k in ("set", "arch", "aug", "seed", "lr", "best_val_acc", "best_epoch", "sec")}),
+                      flush=True)
 
 
 if __name__ == "__main__":

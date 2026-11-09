@@ -1,0 +1,38 @@
+{
+ "set": "none__real10",
+ "data": "outputs/runs/none__real10/eval_data",
+ "arch": "resnet50",
+ "seed": 2,
+ "lr": 0.001,
+ "best_val_acc": 0.30074074074074075,
+ "best_epoch": 5,
+ "sec": 13.3,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3028459548950195,
+   "validation_accuracy": 0.165679012345679
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.7309423685073853,
+   "validation_accuracy": 0.17555555555555555
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.1425479650497437,
+   "validation_accuracy": 0.2580246913580247
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.7447747588157654,
+   "validation_accuracy": 0.28074074074074074
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.4953784942626953,
+   "validation_accuracy": 0.30074074074074075
+  }
+ ],
+ "n_train": 10
+}

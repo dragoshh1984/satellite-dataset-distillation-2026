@@ -1,0 +1,38 @@
+{
+ "set": "hpool16k2__real20__it500",
+ "data": "outputs/runs/hpool16k2__real20__it500/eval/eval_data",
+ "arch": "swin_t",
+ "seed": 2,
+ "lr": 0.0003,
+ "best_val_acc": 0.6375308641975309,
+ "best_epoch": 5,
+ "sec": 14.4,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.1901798248291016,
+   "validation_accuracy": 0.37851851851851853
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.7117729187011719,
+   "validation_accuracy": 0.4469135802469136
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.4700124263763428,
+   "validation_accuracy": 0.5177777777777778
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.0029327869415283,
+   "validation_accuracy": 0.6128395061728396
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.7630212306976318,
+   "validation_accuracy": 0.6375308641975309
+  }
+ ],
+ "n_train": 10
+}

@@ -30,6 +30,8 @@ def main() -> None:
         print("no 'iters' in config.json: not a distillation run, nothing to watch", flush=True)
         return
     final_iter = int(config["iters"])
+    if config.get("stop_at") not in (None, "None"):  # --stop-at runs end early
+        final_iter = int(config["stop_at"])
     out_log = args.run / "official.jsonl"
     done = {json.loads(line)["iter"] for line in out_log.open()} if out_log.exists() else set()
     while True:

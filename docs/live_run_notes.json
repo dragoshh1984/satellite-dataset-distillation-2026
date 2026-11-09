@@ -51,8 +51,8 @@
  },
  "hpool16k2__noise-gauss20-iseed1": {
   "what": "Noise control with a different random init: Gaussian noise drawn with seed 1 (gaussian_n20_s1), 1000 steps, otherwise identical to gvardiol_v11. Together with seeds 0 (gvardiol_v11) and 2 this measures how much the random init alone moves the score.",
-  "result": "Pending.",
-  "verdict": "pending"
+  "result": "ViT 55.16 · panel 52.01 vs 55.27 · 50.91 for init seed 0 (gvardiol_v11): −0.11 / +1.10, within noise (RN50 33.7 vs 29.4 is most of the panel gap). The sim curve tracked seed 0 within ±1 at every checkpoint.",
+  "verdict": "control"
  },
  "hpool16k2__noise-gauss20-iseed2": {
   "what": "Noise control with a different random init: Gaussian noise drawn with seed 2 (gaussian_n20_s2), 1000 steps, otherwise identical to gvardiol_v11. Together with seeds 0 (gvardiol_v11) and 1 this measures how much the random init alone moves the score.",
@@ -61,17 +61,80 @@
  },
  "hpool16k2__noise-gauss20__pyr": {
   "what": "Patch-level updates via a multi-scale pyramid: image = start + upsampled grids at 4×4, 8×8, 16×16, 32×32, 64×64, all learned. A coarse cell gets the summed gradient of its whole patch, so one Adam step moves a 16×16 patch coherently. Noise start (seed 0), 1000 steps, vs gvardiol_v11. Smoke: 87 % of the change is patch-coherent vs 33 % for pixels; steps are ~2.7× larger (5 levels).",
-  "result": "Pending.",
-  "verdict": "pending"
+  "result": "ViT 55.29 · panel 50.53 vs 55.27 · 50.91 for pixels (gvardiol_v11): +0.02 / −0.38. Early lead (+12 sim at step 50) did not survive; images move ~2.5× more but end at the same score. Small shift toward classic CNNs (RN50 +4.0, VGG-16 +4.2, VGG-16-BN +2.9) and away from ConvNeXt/Swin (−3.6 / −1.6), all inside the init-seed spread.",
+  "verdict": "no gain"
  },
  "hpool16k2__noise-gauss20__gblur2": {
   "what": "Smoothed gradient: same pixels as the control, but the image gradient is Gaussian-blurred (σ = 2 px) before every Adam step, so neighbouring pixels move together. Same parameters and step size as gvardiol_v11. Smoke: 80 % patch-coherent change.",
-  "result": "Pending.",
-  "verdict": "pending"
+  "result": "ViT 49.51 · panel 42.06 vs 55.27 · 50.91 for plain pixels (gvardiol_v11): −5.76 / −8.85. Lost on every architecture (RN50 20.6 vs 29.4, ConvNeXt 54.1 vs 61.3, Swin 51.4 vs 62.1). Sim plateaued at ~50 from step 450.",
+  "verdict": "lost"
  },
  "hpool16k2__noise-gauss20__dct16-lr4x": {
   "what": "Frequency parametrisation (FReD-style): Adam on the lowest 16×16 orthonormal DCT coefficients per channel, the rest stay at the start image. lr 0.04 (4×) so the step size per image matches pixels (√(64²/16²) = 4). Smoke: 84 % patch-coherent change.",
   "result": "Pending.",
   "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20__wu200": {
+  "what": "Early-step fix 1: linear lr warmup from 0.00005 to 0.01 over the first 200 steps, then cosine as usual. The first noisy Adam steps are small, so they cannot stamp in the pattern (F6). Noise start, 1000 steps, vs gvardiol_v11.",
+  "result": "ViT 54.98 · panel 50.73 vs 55.27 · 50.91 for gvardiol_v11: −0.29 / −0.18 (tie on both). Warmup removed the early lock-in (share of final change done by step 100: 0.10 vs 0.41) without moving the score.",
+  "verdict": "no gain"
+ },
+ "hpool16k2__noise-gauss20__pyr-c2f150": {
+  "what": "Early-step fix 2, coarse-to-fine: pyramid where only the 4×4 and 8×8 grids learn for the first 150 steps; 16/32/64 join at step 150 with fresh Adam state. The high-influence early steps can only set the coarse layout. vs gvardiol_v11 and __pyr.",
+  "result": "ViT 54.94 · panel 50.15 vs 55.27 · 50.91 for gvardiol_v11: −0.33 / −0.76 (tie). Coarse-only phase reached sim 26 at step 150, caught up by step 300.",
+  "verdict": "no gain"
+ },
+ "hpool16k2__noise-gauss20__br-s2": {
+  "what": "Memory-graph stage 0, branch seed 2: same noise start and recipe as gvardiol_v11 (seed 1), only the random draws differ (heads, outer batches, augs). Stops at step 100 of the normal 1000-step schedule; saves images + full optimiser state every 10 steps. Scored on held-out heads 1016–1023 (choose) and 1024–1031 (confirm). Question: do branches reach different patterns, and is one clearly better?",
+  "result": "see branch summary: all 4 branches 44.6 on heads 0–2 at step 100, different directions (cos 0.31)",
+  "verdict": "done (stage 0)"
+ },
+ "hpool16k2__noise-gauss20__br-s3": {
+  "what": "Memory-graph stage 0, branch seed 3: same noise start and recipe as gvardiol_v11 (seed 1), only the random draws differ (heads, outer batches, augs). Stops at step 100 of the normal 1000-step schedule; saves images + full optimiser state every 10 steps. Scored on held-out heads 1016–1023 (choose) and 1024–1031 (confirm). Question: do branches reach different patterns, and is one clearly better?",
+  "result": "see branch summary: all 4 branches 44.6 on heads 0–2 at step 100, different directions (cos 0.31)",
+  "verdict": "done (stage 0)"
+ },
+ "hpool16k2__noise-gauss20__br-s4": {
+  "what": "Memory-graph stage 0, branch seed 4: same noise start and recipe as gvardiol_v11 (seed 1), only the random draws differ (heads, outer batches, augs). Stops at step 100 of the normal 1000-step schedule; saves images + full optimiser state every 10 steps. Scored on held-out heads 1016–1023 (choose) and 1024–1031 (confirm). Question: do branches reach different patterns, and is one clearly better?",
+  "result": "see branch summary: all 4 branches 44.6 on heads 0–2 at step 100, different directions (cos 0.31)",
+  "verdict": "done (stage 0)"
+ },
+ "hpool16k2__noise-gauss20__br-s5": {
+  "what": "Memory-graph stage 0, branch seed 5: same noise start and recipe as gvardiol_v11 (seed 1), only the random draws differ (heads, outer batches, augs). Stops at step 100 of the normal 1000-step schedule; saves images + full optimiser state every 10 steps. Scored on held-out heads 1016–1023 (choose) and 1024–1031 (confirm). Question: do branches reach different patterns, and is one clearly better?",
+  "result": "see branch summary: all 4 branches 44.6 on heads 0–2 at step 100, different directions (cos 0.31)",
+  "verdict": "done (stage 0)"
+ },
+ "hpool16k2__noise-gauss20__acc4u100": {
+  "what": "Gradient accumulation (user idea): for the first 100 steps each Adam step averages the image gradient over 4 independent draws (real batch, heads, augs), then normal. Early steps are less noisy, not smaller. Noise start, 1000 steps, vs gvardiol_v11 and __wu200.",
+  "result": "Pending.",
+  "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20__rot90e5": {
+  "what": "Noise start; every 5th update starts by rotating the images 90°; Adam moments rotated too (pure change of frame).",
+  "verdict": "targeted gain (rot90 evaluator); not a win by rule",
+  "result": "Stopped at 500 (user). ViT 54.29 vs 53.83 (+0.46); panel 49.59 vs 50.94 (−1.35); unseen-aug 48.89 vs 47.63 (+1.26) with ViT+rot90 54.0 vs 50.9 (+3.1, all seeds). Rotation-robust, otherwise tie."
+ },
+ "hpool16k2__noise-gauss20__rot90e5-adamkeep": {
+  "what": "Same as __rot90e5 but Adam moments not rotated.",
+  "verdict": "worse than both (ViT)",
+  "result": "Stopped at 500. ViT 49.67 (46.99 / 50.81 / 51.21) vs gvardiol_v11@500 53.83 (−4.16) and rot90e5@500 54.29 (−4.62). Sim 50.82 at 500 vs 55.42 / 54.93. Not rotating Adam's moments costs ~4.5: momentum pointing in the old frame fights every rotation. Panel running."
+ },
+ "hpool16k2__noise-gauss20__tilt-hard": {
+  "what": "Noise start; outer real images drawn ∝ (1−agreement)+0.05 within each class, mixed 50% uniform (P(agreement<0.5) 0.21 vs 0.10).",
+  "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20__tilt-easy8": {
+  "what": "Noise start; outer real images drawn ∝ agreement^8+0.05 within each class, mixed 25% uniform (P(agreement=1) 0.79 vs 0.62).",
+  "verdict": "pending"
+ },
+ "hpool16k2__noise-gauss20__icutmix05": {
+  "what": "Noise start; CutMix between synthetic images inside the simulated evaluator's training on half of its steps (stored images never mixed).",
+  "verdict": "targeted gain (CutMix evaluator); not a win by rule",
+  "result": "ViT 53.87 vs 55.27 (−1.40); panel 48.56 vs 50.91 (−2.35; RN50 +3.3, ConvNeXt −2.9, Swin −7.6); unseen-aug 48.94 vs 49.08 with ViT+CutMix 44.2 vs 41.4 (+2.8). Robust to the CutMix evaluator, worse elsewhere — same pattern as rot90."
+ },
+ "hpool16k2__noise-gauss20__ocutmix-sc05": {
+  "what": "Noise start; half of the real outer images get a same-class CutMix box (labels unchanged, objective only).",
+  "verdict": "worse on all three yardsticks",
+  "result": "ViT 53.03 vs 55.27 (−2.24); panel 46.01 vs 50.91 (−4.90; RN50 −2.9, ConvNeXt −7.5, Swin −4.3); unseen-aug 47.43 vs 49.08 incl. CutMix evaluator 40.5 vs 41.4. Worse everywhere — no targeted gain either."
  }
 }

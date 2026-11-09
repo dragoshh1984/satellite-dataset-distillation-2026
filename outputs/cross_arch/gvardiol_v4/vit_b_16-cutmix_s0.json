@@ -1,0 +1,39 @@
+{
+ "set": "gvardiol_v4",
+ "data": "outputs/runs/gvardiol_v4/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "cutmix",
+ "seed": 0,
+ "lr": 3e-05,
+ "best_val_acc": 0.36,
+ "best_epoch": 5,
+ "sec": 26.5,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3290717601776123,
+   "validation_accuracy": 0.18098765432098765
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.1722331047058105,
+   "validation_accuracy": 0.2577777777777778
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.9327690601348877,
+   "validation_accuracy": 0.32592592592592595
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.8810421228408813,
+   "validation_accuracy": 0.3508641975308642
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.7417305707931519,
+   "validation_accuracy": 0.36
+  }
+ ],
+ "n_train": 10
+}

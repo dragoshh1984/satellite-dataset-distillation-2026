@@ -1,0 +1,39 @@
+{
+ "set": "gvardiol_v11@500",
+ "data": "outputs/runs/gvardiol_v11/probe500/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "color",
+ "seed": 0,
+ "lr": 3e-05,
+ "best_val_acc": 0.5009876543209877,
+ "best_epoch": 5,
+ "sec": 27.3,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.382101535797119,
+   "validation_accuracy": 0.25135802469135804
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.837955117225647,
+   "validation_accuracy": 0.38666666666666666
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.536163091659546,
+   "validation_accuracy": 0.46271604938271604
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.2971738576889038,
+   "validation_accuracy": 0.49382716049382713
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.1572433710098267,
+   "validation_accuracy": 0.5009876543209877
+  }
+ ],
+ "n_train": 10
+}

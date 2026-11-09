@@ -1,0 +1,12 @@
+{
+  "out": "outputs/runs/griezmann",
+  "runs": 8,
+  "batch": 10,
+  "J": 3,
+  "W": 2,
+  "ipc": 1,
+  "seed": 0,
+  "chunk": 16,
+  "limit_train": 0,
+  "device": "cuda"
+}

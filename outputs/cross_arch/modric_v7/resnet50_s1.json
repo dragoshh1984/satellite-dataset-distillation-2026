@@ -1,0 +1,38 @@
+{
+ "set": "modric_v7",
+ "data": "outputs/runs/modric_v7/eval/eval_data",
+ "arch": "resnet50",
+ "seed": 1,
+ "lr": 0.001,
+ "best_val_acc": 0.3291358024691358,
+ "best_epoch": 4,
+ "sec": 13.1,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.2784667015075684,
+   "validation_accuracy": 0.19654320987654322
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.9011833667755127,
+   "validation_accuracy": 0.26123456790123456
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.417055368423462,
+   "validation_accuracy": 0.29901234567901236
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.9590681195259094,
+   "validation_accuracy": 0.3291358024691358
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.7833512425422668,
+   "validation_accuracy": 0.32469135802469135
+  }
+ ],
+ "n_train": 10
+}

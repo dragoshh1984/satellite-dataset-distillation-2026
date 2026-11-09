@@ -1,0 +1,38 @@
+{
+ "set": "hpool16k2__real20__it500-wr4-kick08",
+ "data": "outputs/runs/hpool16k2__real20__it500-wr4-kick08/eval/eval_data",
+ "arch": "swin_t",
+ "seed": 1,
+ "lr": 0.0003,
+ "best_val_acc": 0.6079012345679012,
+ "best_epoch": 5,
+ "sec": 14.0,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3336620330810547,
+   "validation_accuracy": 0.29259259259259257
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.0457074642181396,
+   "validation_accuracy": 0.36493827160493825
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.808332085609436,
+   "validation_accuracy": 0.4782716049382716
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.4442863464355469,
+   "validation_accuracy": 0.5967901234567902
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.2947708368301392,
+   "validation_accuracy": 0.6079012345679012
+  }
+ ],
+ "n_train": 10
+}

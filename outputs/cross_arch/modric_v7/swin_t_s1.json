@@ -1,0 +1,38 @@
+{
+ "set": "modric_v7",
+ "data": "outputs/runs/modric_v7/eval/eval_data",
+ "arch": "swin_t",
+ "seed": 1,
+ "lr": 0.0003,
+ "best_val_acc": 0.562962962962963,
+ "best_epoch": 5,
+ "sec": 14.4,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3333866596221924,
+   "validation_accuracy": 0.2758024691358025
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.8434867858886719,
+   "validation_accuracy": 0.4745679012345679
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.4922192096710205,
+   "validation_accuracy": 0.49753086419753084
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.087335467338562,
+   "validation_accuracy": 0.5365432098765432
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.9057385325431824,
+   "validation_accuracy": 0.562962962962963
+  }
+ ],
+ "n_train": 10
+}

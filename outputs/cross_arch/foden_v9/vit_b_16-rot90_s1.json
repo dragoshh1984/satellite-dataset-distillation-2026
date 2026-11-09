@@ -1,0 +1,39 @@
+{
+ "set": "foden_v9",
+ "data": "outputs/runs/foden_v9/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "rot90",
+ "seed": 1,
+ "lr": 3e-05,
+ "best_val_acc": 0.41703703703703704,
+ "best_epoch": 5,
+ "sec": 27.4,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3443069458007812,
+   "validation_accuracy": 0.19950617283950617
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.8757336139678955,
+   "validation_accuracy": 0.2891358024691358
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.5826489925384521,
+   "validation_accuracy": 0.3676543209876543
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.399420976638794,
+   "validation_accuracy": 0.4091358024691358
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.2774937152862549,
+   "validation_accuracy": 0.41703703703703704
+  }
+ ],
+ "n_train": 10
+}

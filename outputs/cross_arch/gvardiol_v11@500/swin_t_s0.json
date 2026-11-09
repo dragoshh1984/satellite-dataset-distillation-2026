@@ -1,0 +1,39 @@
+{
+ "set": "gvardiol_v11@500",
+ "data": "outputs/runs/gvardiol_v11/probe500/eval/eval_data",
+ "arch": "swin_t",
+ "aug": "baseline",
+ "seed": 0,
+ "lr": 0.0003,
+ "best_val_acc": 0.6995061728395062,
+ "best_epoch": 5,
+ "sec": 14.0,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.2239232063293457,
+   "validation_accuracy": 0.35975308641975307
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.6986026763916016,
+   "validation_accuracy": 0.5133333333333333
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.4221687316894531,
+   "validation_accuracy": 0.6439506172839506
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.8959499597549438,
+   "validation_accuracy": 0.6920987654320988
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.5551825761795044,
+   "validation_accuracy": 0.6995061728395062
+  }
+ ],
+ "n_train": 10
+}

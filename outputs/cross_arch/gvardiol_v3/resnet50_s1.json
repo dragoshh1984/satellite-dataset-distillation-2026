@@ -1,0 +1,38 @@
+{
+ "set": "gvardiol_v3",
+ "data": "outputs/runs/gvardiol_v3/eval/eval_data",
+ "arch": "resnet50",
+ "seed": 1,
+ "lr": 0.001,
+ "best_val_acc": 0.23555555555555555,
+ "best_epoch": 2,
+ "sec": 12.9,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3392298221588135,
+   "validation_accuracy": 0.18592592592592594
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.0524821281433105,
+   "validation_accuracy": 0.23555555555555555
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.675278902053833,
+   "validation_accuracy": 0.22518518518518518
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.2480027675628662,
+   "validation_accuracy": 0.2217283950617284
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.1860637664794922,
+   "validation_accuracy": 0.23135802469135802
+  }
+ ],
+ "n_train": 10
+}

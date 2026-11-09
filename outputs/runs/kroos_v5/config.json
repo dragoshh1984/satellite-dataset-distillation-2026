@@ -1,0 +1,21 @@
+{
+  "out": "outputs/runs/kroos_v5",
+  "ipc": 1,
+  "seed": 0,
+  "squeeze_from": null,
+  "squeeze_epochs": 50,
+  "squeeze_warmup": 5,
+  "squeeze_lr": 0.2,
+  "squeeze_batch": 256,
+  "recover_iters": 1000,
+  "recover_lr": 0.01,
+  "r_bn": 1.0,
+  "first_bn_multiplier": 10.0,
+  "jitter": 4,
+  "teacher": "vit",
+  "teacher_ckpt": "/home/babi/projects/satellite-dataset-distillation-2026/outputs/runs/saola/best.pt",
+  "real_sample": 4096,
+  "init_from": "outputs/runs/haaland/selection/images",
+  "limit_train": 0,
+  "device": "cuda"
+}

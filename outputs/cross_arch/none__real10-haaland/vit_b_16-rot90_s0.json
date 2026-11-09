@@ -1,0 +1,39 @@
+{
+ "set": "none__real10-haaland",
+ "data": "outputs/runs/haaland/selection/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "rot90",
+ "seed": 0,
+ "lr": 3e-05,
+ "best_val_acc": 0.4469135802469136,
+ "best_epoch": 5,
+ "sec": 29.1,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.261664867401123,
+   "validation_accuracy": 0.25728395061728393
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.8428373336791992,
+   "validation_accuracy": 0.32493827160493827
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.5118457078933716,
+   "validation_accuracy": 0.4024691358024691
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.297637701034546,
+   "validation_accuracy": 0.43358024691358027
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.2310806512832642,
+   "validation_accuracy": 0.4469135802469136
+  }
+ ],
+ "n_train": 10
+}

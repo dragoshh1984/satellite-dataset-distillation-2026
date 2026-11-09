@@ -1,0 +1,38 @@
+{
+ "set": "szoboszlai_v2",
+ "data": "outputs/runs/szoboszlai_v2/eval/eval_data",
+ "arch": "swin_t",
+ "seed": 1,
+ "lr": 0.0003,
+ "best_val_acc": 0.6609876543209876,
+ "best_epoch": 5,
+ "sec": 17.5,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.283604145050049,
+   "validation_accuracy": 0.3345679012345679
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.6386207342147827,
+   "validation_accuracy": 0.45901234567901233
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.307025671005249,
+   "validation_accuracy": 0.568641975308642
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.8397973775863647,
+   "validation_accuracy": 0.6483950617283951
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.4902738034725189,
+   "validation_accuracy": 0.6609876543209876
+  }
+ ],
+ "n_train": 10
+}

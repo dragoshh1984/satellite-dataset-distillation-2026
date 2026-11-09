@@ -1,0 +1,10 @@
+{
+  "out": "outputs/runs/zubimendi",
+  "observer": "/home/babi/projects/satellite-dataset-distillation-2026/outputs/runs/saola/best.pt",
+  "rn_ckpt": "outputs/runs/kroos/squeeze/model.pt",
+  "real_sample": 4096,
+  "first_multiplier": 10.0,
+  "seed": 0,
+  "limit_sets": 0,
+  "device": "cuda"
+}

@@ -1,0 +1,38 @@
+{
+ "set": "none__real10",
+ "data": "outputs/runs/none__real10/eval_data",
+ "arch": "convnext_tiny",
+ "seed": 2,
+ "lr": 0.0003,
+ "best_val_acc": 0.6098765432098765,
+ "best_epoch": 5,
+ "sec": 13.5,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3237967491149902,
+   "validation_accuracy": 0.43777777777777777
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.5481433868408203,
+   "validation_accuracy": 0.5241975308641975
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.2620254755020142,
+   "validation_accuracy": 0.5728395061728395
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.9583336114883423,
+   "validation_accuracy": 0.5935802469135802
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.7274876832962036,
+   "validation_accuracy": 0.6098765432098765
+  }
+ ],
+ "n_train": 10
+}
