@@ -67,15 +67,16 @@ def eval_view(x01_64: torch.Tensor) -> torch.Tensor:
     return normalize(x[:, :, 16:240, 16:240])
 
 
-def sample_aug(b: int, generator: torch.Generator) -> torch.Tensor:
-    """Affine params (b, 2, 3) of RandomResizedCrop(224, scale=(0.75, 1), ratio=(3/4, 4/3)) + h/v flips.
+def sample_aug(b: int, generator: torch.Generator, area_min: float = 0.75) -> torch.Tensor:
+    """Affine params (b, 2, 3) of RandomResizedCrop(224, scale=(area_min, 1), ratio=(3/4, 4/3)) + h/v flips
+    (area_min 0.75 = the evaluator's transform).
 
     Crop boxes follow torchvision's sampling (area fraction, log-uniform aspect, uniform position),
     in continuous coordinates.
     """
     device = generator.device
     rand = lambda *s: torch.rand(*s, generator=generator, device=device)
-    area = 0.75 + 0.25 * rand(b)
+    area = area_min + (1 - area_min) * rand(b)
     ratio = torch.exp(math.log(3 / 4) + (math.log(4 / 3) - math.log(3 / 4)) * rand(b))
     w = torch.sqrt(area * ratio).clamp(max=1.0)  # fractions of the side length
     h = torch.sqrt(area / ratio).clamp(max=1.0)
@@ -405,7 +406,7 @@ class Trajectory:
 def train_forward(model: nn.Module, theta0: dict[str, torch.Tensor], images01: torch.Tensor, labels: torch.Tensor,
                   generator: torch.Generator, batches: list[list[torch.Tensor]], chunk: int = 16,
                   store: str | None = "cpu", eps: float = EPS, aug_table: torch.Tensor | None = None,
-                  cutmix: tuple[float, torch.Generator] | None = None
+                  cutmix: tuple[float, torch.Generator] | None = None, area_min: float = 0.75
                   ) -> tuple[list[torch.Tensor], Trajectory | None]:
     """Run the evaluator's training (all epochs × batches) without a graph; returns θ_T (and the trajectory).
 
@@ -422,7 +423,8 @@ def train_forward(model: nn.Module, theta0: dict[str, torch.Tensor], images01: t
         for idx in epoch_batches:
             t += 1
             idx = idx.to(device)
-            aug = sample_aug(len(idx), generator) if aug_table is None else aug_table[epoch, idx.cpu()].to(device)
+            aug = (sample_aug(len(idx), generator, area_min) if aug_table is None
+                   else aug_table[epoch, idx.cpu()].to(device))
             mix = sample_cutmix(len(idx), cutmix[1], cutmix[0]) if cutmix is not None else None
             if store:
                 states.append(tuple([x.to(store) for x in part] for part in state))

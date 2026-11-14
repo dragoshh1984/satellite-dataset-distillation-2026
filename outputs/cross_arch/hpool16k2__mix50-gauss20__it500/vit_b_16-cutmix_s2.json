@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__mix50-gauss20__it500",
+ "data": "outputs/runs/hpool16k2__mix50-gauss20__it500/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "cutmix",
+ "seed": 2,
+ "lr": 3e-05,
+ "best_val_acc": 0.47530864197530864,
+ "best_epoch": 5,
+ "sec": 26.2,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.387571096420288,
+   "validation_accuracy": 0.2565432098765432
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.191288948059082,
+   "validation_accuracy": 0.3387654320987654
+  },
+  {
+   "epoch": 3,
+   "train_loss": 2.008776903152466,
+   "validation_accuracy": 0.4066666666666667
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.7785882949829102,
+   "validation_accuracy": 0.45901234567901233
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.4510639905929565,
+   "validation_accuracy": 0.47530864197530864
+  }
+ ],
+ "n_train": 10
+}

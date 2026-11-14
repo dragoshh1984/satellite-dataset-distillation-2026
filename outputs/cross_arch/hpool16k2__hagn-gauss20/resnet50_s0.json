@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__hagn-gauss20",
+ "data": "outputs/runs/hpool16k2__hagn-gauss20/eval/eval_data",
+ "arch": "resnet50",
+ "aug": "baseline",
+ "seed": 0,
+ "lr": 0.001,
+ "best_val_acc": 0.38271604938271603,
+ "best_epoch": 3,
+ "sec": 13.6,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.322901487350464,
+   "validation_accuracy": 0.29012345679012347
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.1034858226776123,
+   "validation_accuracy": 0.3483950617283951
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.6888068914413452,
+   "validation_accuracy": 0.38271604938271603
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.345452904701233,
+   "validation_accuracy": 0.35703703703703704
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.1735508441925049,
+   "validation_accuracy": 0.2669135802469136
+  }
+ ],
+ "n_train": 10
+}

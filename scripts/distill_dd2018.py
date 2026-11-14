@@ -22,7 +22,7 @@ from PIL import Image
 from torch.func import functional_call
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from landcover import dd2018, selection, sigreg, trajectory  # noqa: E402
+from landcover import cnn_branch, dd2018, flow_prior, selection, sigreg, trajectory  # noqa: E402
 from landcover.evalset import data_root, evaluate_candidate  # noqa: E402
 
 
@@ -127,6 +127,52 @@ def dct_matrix(n: int, device: torch.device) -> torch.Tensor:
     return m.to(device)
 
 
+def combine_draws(ds: list[torch.Tensor], mode: str, agree: float, gaf_tau: float) -> tuple[torch.Tensor, dict]:
+    """Combine the per-draw image gradients of one accumulated step (docs/RESEARCH_gradient_consensus.md).
+
+    mean = plain average; and = AND-mask (Parascandolo et al. 2021): the mean, zeroed where fewer than `agree` of the
+    draws share the majority sign; vote = per-pixel majority sign (signSGD majority vote) × mean magnitude, 0 on ties;
+    gaf = gradient agreement filtering (Chaubard et al. 2024), leave-one-out variant: keep the draws whose cosine
+    distance to the sum of the others is ≤ `gaf_tau`, average those (all rejected → plain mean, logged).
+    Always logs the mean pairwise cosine between draws and the fraction of pixels where ≥ 75 % of the signs agree."""
+    g = torch.stack(ds)
+    a = len(ds)
+    mean = g.mean(0)
+    if a == 1:
+        return mean, {}
+    flat = g.flatten(1)
+    unit = F.normalize(flat, dim=1)
+    cos = unit @ unit.T
+    sign_agree = torch.maximum((g > 0).float().mean(0), (g < 0).float().mean(0))
+    rec = {"draw_cos": round(float((cos.sum() - a) / (a * (a - 1))), 4),
+           "draw_sign_agree75": round(float((sign_agree >= 0.75).float().mean()), 4)}
+    if mode == "mean":
+        return mean, rec
+    if mode == "and":
+        mask = sign_agree >= agree
+        rec["and_kept_frac"] = round(float(mask.float().mean()), 4)
+        return mean * mask, rec
+    if mode == "vote":
+        return torch.sign(torch.sign(g).sum(0)) * g.abs().mean(0), rec
+    if mode == "gaf":
+        loo = F.normalize(flat.sum(0, keepdim=True) - flat, dim=1)
+        keep = (1 - (unit * loo).sum(1)) <= gaf_tau
+        rec["gaf_kept"] = int(keep.sum())
+        return (g[keep].mean(0) if keep.any() else mean), rec
+    raise ValueError(f"unknown --accum-combine {mode}")
+
+
+def parse_accum_schedule(spec: str) -> list[tuple[int, int]]:
+    """'8:50,4:100,2:200' -> [(8, 50), (4, 100), (2, 200)]: A draws for steps < U, checked in order; then 1."""
+    out = []
+    for part in spec.split(","):
+        a, u = part.split(":")
+        out.append((int(a), int(u)))
+    if any(a < 1 for a, _ in out) or [u for _, u in out] != sorted({u for _, u in out}):
+        raise ValueError(f"--accum-schedule {spec}: need A ≥ 1 and strictly increasing U")
+    return out
+
+
 def gaussian_blur(x: torch.Tensor, sigma: float) -> torch.Tensor:
     """Separable Gaussian blur of an (N, C, H, W) tensor, reflect padding, kernel radius ceil(3σ)."""
     r = max(1, math.ceil(3 * sigma))
@@ -158,12 +204,19 @@ def main() -> None:
     p.add_argument("--init-eigen", type=int, default=None,
                    help="replace each start image by its class mean + its projection on the class's top-K "
                         "eigen-images (pixel PCA of that class's train images); 0 = class mean")
-    p.add_argument("--param", choices=["pixels", "lowres", "pyramid", "dct"], default="pixels",
+    p.add_argument("--param", choices=["pixels", "lowres", "pyramid", "dct", "flow"], default="pixels",
                    help="optimise free 64×64 pixels, or a low-res residual: image = clamp(init + upsample(δ)), "
                         "so the start keeps full detail and only the learned change is smooth; pyramid = clamp(init + "
                         "Σ_k upsample(δ_k)) over --pyr-sizes (coarse cells get the summed gradient of their patch, so "
                         "Adam moves whole patches coherently); dct = image = clamp(IDCT(DCT(init) + δ)), Adam on "
-                        "orthonormal 2-D DCT coefficients (FReD-style frequency parametrisation, all 64×64 kept)")
+                        "orthonormal 2-D DCT coefficients (FReD-style frequency parametrisation, all 64×64 kept); "
+                        "flow = image = G(z), G a frozen flow-matching prior (--flow-ckpt) integrated over --flow-steps "
+                        "Euler steps, Adam on the noise z (latent distillation)")
+    p.add_argument("--flow-ckpt", type=Path, default=None, help="--param flow: train_flow_prior.py ckpt.pt")
+    p.add_argument("--flow-steps", type=int, default=8, help="--param flow: Euler steps of G (and of the inversion)")
+    p.add_argument("--flow-init", choices=["invert", "noise"], default="invert",
+                   help="--param flow: z0 = G⁻¹(start images) (starts at ≈ the --init-from images) or z0 ~ N(0, I) "
+                        "drawn with --seed (an unconditional sample; labels are then arbitrary at the start)")
     p.add_argument("--lowres-size", type=int, default=32)
     p.add_argument("--pyr-sizes", type=int, nargs="+", default=[4, 8, 16, 32, 64],
                    help="grid sizes of the --param pyramid levels (each upsampled bilinearly to 64)")
@@ -183,6 +236,30 @@ def main() -> None:
                    help="gradient accumulation (--siamese-k > 1 path): average the image gradient over A independent "
                         "draws (outer batch, heads, augs) before each Adam step, for steps < --accum-until")
     p.add_argument("--accum-until", type=int, default=0)
+    p.add_argument("--accum-schedule", default=None,
+                   help="replaces --accum/--accum-until: 'A1:U1,A2:U2,…' = A1 draws for steps < U1, then A2 for "
+                        "steps < U2, …, then 1 (e.g. 8:50,4:100,2:200)")
+    p.add_argument("--accum-combine", choices=["mean", "and", "vote", "gaf"], default="mean",
+                   help="how the accumulated draws are combined (see combine_draws)")
+    p.add_argument("--accum-agree", type=float, default=0.75,
+                   help="--accum-combine and: minimum share of draws with the majority sign for a pixel to move")
+    p.add_argument("--gaf-tau", type=float, default=1.0,
+                   help="--accum-combine gaf: max cosine distance (1 − cos) to the other draws' sum for a draw to count")
+    p.add_argument("--accum-neighbour", type=float, default=0.0,
+                   help="variance-tuning style: every second accumulated draw is computed at images + N(0, σ²) "
+                        "(clamped to [0, 1]) instead of at the images themselves (0 = off)")
+    p.add_argument("--inner-area-min", type=float, default=0.75,
+                   help="input diversity: lower bound of the simulated evaluator's RandomResizedCrop area "
+                        "(baseline.py uses 0.75)")
+    p.add_argument("--bpool-arch", choices=["resnet34", "resnet18"], default=None,
+                   help="second simulated evaluator (--siamese-k > 1 path): each step also unrolls this ImageNet CNN "
+                        "(panel recipe, BatchNorm running statistics modelled) and merges its image gradient with the "
+                        "ViT's by --bpool-mix. Panel nets (resnet50, convnext_tiny, swin_t) are not allowed")
+    p.add_argument("--bpool-lr", type=float, default=1e-3, help="inner AdamW lr of the CNN evaluator (cosine, 5 epochs)")
+    p.add_argument("--bpool-mix", choices=["fixed", "norm", "pcgrad"], default="norm",
+                   help="fixed: (1-w)·g_vit + w·g_cnn; norm: same on unit-normalised gradients, rescaled to |g_vit|; "
+                        "pcgrad: remove each gradient's component along the other when they conflict, then norm")
+    p.add_argument("--bpool-weight", type=float, default=0.5, help="w, the CNN share in --bpool-mix")
     p.add_argument("--state-every", type=int, default=0,
                    help="save the full optimiser state (params, Adam, lr schedule, RNG) to states/it_XXXX.pt every N "
                         "iterations (state at iteration it = before update it); 0 = off")
@@ -223,6 +300,17 @@ def main() -> None:
                         "real-image CLS features at θ_T against the synthetic images' CLS features at θ_T as class "
                         "prototypes (cosine / --supcon-temp); gradient reaches the images directly and via θ_T")
     p.add_argument("--supcon-temp", type=float, default=0.1)
+    p.add_argument("--dino-mode", choices=["nn", "anchor", "dist"], default=None,
+                   help="realism prior in DINOv2-B/14 (reg4) CLS space, an independent net (not the evaluator): "
+                        "nn = cosine pull of each synthetic image toward its nearest same-class real train image "
+                        "(recomputed every step); anchor = toward one same-class real image drawn once per synthetic "
+                        "image; dist = RBF-MMD² between each class's synthetic and 256 random real features")
+    p.add_argument("--dino-share", type=float, default=0.25,
+                   help="the prior's gradient is rescaled every step to this share of the total image-gradient norm: "
+                        "|g_dino| = s/(1−s)·|g_distill| (so modes with different loss scales are comparable)")
+    p.add_argument("--dino-grad-blur", type=float, default=0.0,
+                   help="σ (px) of a Gaussian blur applied to the prior's image gradient before it is rescaled, so the "
+                        "prior can only change coarse structure (0 = off)")
     p.add_argument("--sep-weight", type=float, default=0.0,
                    help="confusability-weighted separation: penalise cosine similarity between the synthetic class "
                         "features (θ0 CLS, train view, mean per class), each class pair weighted by how mixed the two "
@@ -367,7 +455,9 @@ def main() -> None:
         p.error("--langevin-sigma / --kick-every need --param pixels (and K ≥ 1)")
     if args.grad_blur < 0 or (args.grad_blur > 0 and args.param != "pixels"):
         p.error("--grad-blur σ needs σ ≥ 0 and --param pixels")
-    if args.param in ("pyramid", "dct") and args.sigreg_weight > 0:
+    if (args.param == "flow") != (args.flow_ckpt is not None) or args.flow_steps < 1:
+        p.error("--param flow needs --flow-ckpt (and --flow-ckpt needs --param flow); --flow-steps ≥ 1")
+    if args.param in ("pyramid", "dct", "flow") and args.sigreg_weight > 0:
         p.error("--sigreg-weight is implemented for --param pixels / lowres only")
     if not 1 <= args.dct_keep <= 64:
         p.error("--dct-keep must lie in 1..64")
@@ -378,8 +468,28 @@ def main() -> None:
     if args.pyr_fine_start and (args.param != "pyramid" or not 0 < args.pyr_fine_start < args.iters
                                 or not any(k <= args.pyr_coarse_max for k in args.pyr_sizes)):
         p.error("--pyr-fine-start needs --param pyramid, 0 < start < --iters and at least one level ≤ --pyr-coarse-max")
-    if args.accum < 1 or (args.accum > 1 and (args.siamese_k < 2 or args.accum_until < 1)):
-        p.error("--accum A > 1 needs --siamese-k > 1 and --accum-until ≥ 1")
+    if args.accum < 1 or (args.accum > 1 and args.accum_until < 1):
+        p.error("--accum A > 1 needs --accum-until ≥ 1")
+    if (args.accum > 1 or args.accum_schedule is not None) and args.siamese_k == 1 and (
+            args.accum_combine != "mean" or args.accum_neighbour > 0 or args.outer_cutmix_sc > 0):
+        p.error("with --siamese-k 1, accumulation averages A real outer batches through one trajectory "
+                "(exact: the inner run does not depend on the real batch); --accum-combine/--accum-neighbour/"
+                "--outer-cutmix-sc are only wired for --siamese-k > 1")
+    if args.accum_schedule is not None:
+        if args.accum > 1:
+            p.error("--accum-schedule replaces --accum")
+        try:
+            args.accum_schedule = parse_accum_schedule(args.accum_schedule)
+        except ValueError as e:
+            p.error(str(e))
+    if not 0 < args.inner_area_min <= 1 or args.accum_neighbour < 0 or not 0.5 < args.accum_agree <= 1:
+        p.error("need 0 < --inner-area-min ≤ 1, --accum-neighbour ≥ 0, 0.5 < --accum-agree ≤ 1")
+    if args.bpool_arch is not None and (args.siamese_k < 2 or not 0 <= args.bpool_weight <= 1):
+        p.error("--bpool-arch needs --siamese-k > 1 and 0 ≤ --bpool-weight ≤ 1")
+    if args.dino_mode is not None and (args.param != "pixels" or not 0 < args.dino_share < 1):
+        p.error("--dino-mode needs --param pixels and 0 < --dino-share < 1")
+    if args.dino_grad_blur < 0 or (args.dino_grad_blur > 0 and args.dino_mode is None):
+        p.error("--dino-grad-blur needs --dino-mode and σ ≥ 0")
     if args.stop_at is not None and not 0 <= args.stop_at < args.iters:
         p.error("--stop-at K needs 0 ≤ K < --iters")
     if (args.state_every or args.resume_state) and args.soft_labels:
@@ -417,8 +527,8 @@ def main() -> None:
     if (args.siamese_warmup_frac > 0 or args.siamese_stopgrad) and args.siamese_weight <= 0:
         p.error("--siamese-warmup-frac / --siamese-stopgrad need --siamese-weight > 0")
     if args.siamese_k > 1 and (args.soft_labels or args.tm_expert is not None or args.supcon_weight > 0
-                               or args.theta_noise > 0 or args.evaluator_augs):
-        p.error("--siamese-k > 1 is only wired for hard labels without tm/supcon/theta-noise/evaluator-augs")
+                               or args.evaluator_augs):
+        p.error("--siamese-k > 1 is only wired for hard labels without tm/supcon/evaluator-augs")
     if (args.siamese_strat or args.head_pool > 0 or args.siamese_worst > 0) and args.siamese_k < 2:
         p.error("--siamese-strat / --head-pool / --siamese-worst need --siamese-k ≥ 2")
     if args.siamese_worst != 0 and not 1 <= args.siamese_worst < args.siamese_k:
@@ -507,6 +617,19 @@ def main() -> None:
         param = torch.zeros(len(init01), 3, kd, kd, device=device, requires_grad=True)
         render = lambda: (dct_m.T @ (coef0 + F.pad(param, (0, 64 - kd, 0, 64 - kd))) @ dct_m).clamp(0, 1)
         params = [param]
+    elif args.param == "flow":
+        prior = flow_prior.load_prior(args.flow_ckpt, device)
+        if args.flow_init == "invert":
+            z0 = flow_prior.invert(prior, init01, args.flow_steps)
+        else:
+            z0 = torch.randn(init01.shape, generator=torch.Generator().manual_seed(args.seed)).to(device)
+        param = z0.clone().requires_grad_(True)
+        render = lambda: flow_prior.sample(prior, param, args.flow_steps)
+        params = [param]
+        with torch.no_grad():
+            start_err = (render() - init01).abs().mean().item()
+        print(f"flow prior {args.flow_ckpt}: z0 = {args.flow_init}, {args.flow_steps} Euler steps, "
+              f"|G(z0) − start| = {start_err:.4f} (mean abs pixel)", flush=True)
     else:
         param = init01.clone().requires_grad_(True)
         render = lambda: param
@@ -616,6 +739,21 @@ def main() -> None:
     pool_gen = torch.Generator().manual_seed(args.seed + 6)  # --head-pool draws
     sep_gen = torch.Generator(device=device).manual_seed(args.seed + 4)
     obs_gen = torch.Generator(device=device).manual_seed(args.seed + 5)
+    if args.dino_mode is not None:  # frozen DINOv2 + real-train CLS features (cached by scripts/dino_realism.py)
+        dino_gen = torch.Generator(device=device).manual_seed(args.seed + 8)
+        dino = torch.hub.load(str(Path.home() / ".cache/torch/hub/facebookresearch_dinov2_main"), "dinov2_vitb14_reg",
+                              source="local").to(device).eval().requires_grad_(False)
+        dino_cache = Path(__file__).resolve().parents[1] / "outputs/dino_realism/cache/train_dinov2_vitb14_reg.pt"
+        if not dino_cache.exists():
+            raise FileNotFoundError(f"{dino_cache}: run scripts/dino_realism.py first")
+        dino_real, dino_y = torch.load(dino_cache)
+        if not torch.equal(dino_y.to(device), train_y):
+            raise ValueError("DINO feature cache is not aligned with train.csv")
+        dino_real, dino_y = dino_real.to(device), dino_y.to(device)
+        dino_pools = [(dino_y == c).nonzero().squeeze(1) for c in range(len(classes))]
+        dino_anchor = torch.stack([dino_pools[c][torch.randint(len(dino_pools[c]), (1,), device=device,
+                                                               generator=dino_gen)] for c in labels_fine.tolist()]).squeeze(1)
+        print(f"DINO prior: mode {args.dino_mode}, gradient share {args.dino_share}", flush=True)
     if args.sep_weight > 0:  # class-pair confusability from real-train kNN on frozen ViT embeddings
         nn_idx, _ = selection.knn(emb, args.sep_k)
         y_t = train_y.to(nn_idx.device)
@@ -630,12 +768,15 @@ def main() -> None:
         print("sep pair weights (top 5):", [(f"{w:.3f}", a, b) for w, a, b in sorted(top, reverse=True)[:5]], flush=True)
         del nn_idx
 
-    def perturbed_theta0() -> dict[str, torch.Tensor]:
+    def perturbed(base: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
         out = {}
-        for k, v in theta0.items():
+        for k, v in base.items():
             n = torch.randn(v.shape, device=device, generator=noise_gen)
             out[k] = v + args.theta_noise * v.norm() * n / n.norm().clamp_min(1e-12)
         return out
+
+    def perturbed_theta0() -> dict[str, torch.Tensor]:
+        return perturbed(theta0)
     pool = torch.arange(len(train_y), device=device)
     if args.min_agreement is not None:
         agree = torch.from_numpy(selection.knn_agreement(emb, train_y.cpu().numpy())).to(device)
@@ -737,12 +878,14 @@ def main() -> None:
             starts = [theta0] * args.siamese_k
         if args.head_pool_anchor:
             starts[0] = theta0
+        if args.theta_noise > 0:  # model augmentation: each branch of each draw from its own perturbed weights
+            starts = [perturbed(s) for s in starts]
         heads = [F.normalize(s["heads.head.weight"], dim=1) for s in starts] if args.head_align > 0 else []
         trajs, leaves = [], []
         for k in range(args.siamese_k):
             theta_T, traj = dd2018.train_forward(model, starts[k], imgs, labs, aug_gen, batches_, args.inner_chunk,
                                                  store=store_, eps=eps, aug_table=tables[k],
-                                                 cutmix=cutmix)
+                                                 cutmix=cutmix, area_min=args.inner_area_min)
             trajs.append(traj)
             leaves.append({k: v.requires_grad_(True) for k, v in zip(traj.names, theta_T)})
             del theta_T
@@ -835,6 +978,13 @@ def main() -> None:
     if args.inner_cutmix > 0:  # own stream, so the crop/flip draws stay those of the plain recipe
         gens["mix"] = torch.Generator(device=device).manual_seed(args.seed + 7919)
     cutmix = (args.inner_cutmix, gens["mix"]) if args.inner_cutmix > 0 else None
+    cnn = None
+    if args.bpool_arch is not None:  # own crop/flip stream, so the ViT draws stay those of the plain recipe
+        gens["bpool"] = torch.Generator(device=device).manual_seed(args.seed + 31337)
+        cnn = cnn_branch.CNNBranch(args.bpool_arch, n_out, args.bpool_lr, device, args.seed)
+        print(f"backbone pool: ViT + {args.bpool_arch} (inner lr {args.bpool_lr}), mix {args.bpool_mix} "
+              f"w {args.bpool_weight}", flush=True)
+    nbr_gen = torch.Generator(device=device).manual_seed(args.seed + 65537)
     if args.outer_cutmix_sc > 0:  # own stream: batches, heads and crops stay those of the plain recipe
         gens["omix"] = torch.Generator(device=device).manual_seed(args.seed + 104729)
     start_it = 0
@@ -937,24 +1087,45 @@ def main() -> None:
             theta_start = perturbed_theta0() if args.theta_noise > 0 else theta0
             exact = augs is not None and torch.rand((), generator=exact_gen).item() < args.evaluator_augs_prob
             record["exact_augs"] = exact if augs is not None else None
+            if args.accum_schedule is not None:
+                n_acc = next((a for a, u in args.accum_schedule if it < u), 1)
+            else:
+                n_acc = args.accum if it < args.accum_until else 1
             if args.siamese_k > 1:
                 lam = args.siamese_weight
                 if args.siamese_warmup_frac > 0:
                     lam *= min(1.0, it / (args.siamese_warmup_frac * args.iters))
                     record["siam_lambda"] = round(lam, 4)
-                n_acc = args.accum if it < args.accum_until else 1
-                dimages, outer_loss = torch.zeros_like(images), 0.0
-                for _ in range(n_acc):  # each draw: its own real batch, heads and augmentations
+                draws, outer_loss = [], 0.0
+                for j in range(n_acc):  # each draw: its own real batch, heads and augmentations
                     idx, wts = sample_outer(batch_gen)
-                    d, loss_a, rec = siamese_grads(images.detach(), labels, batches, store, 1.0, eps, idx, wts, lam)
+                    x_in = images.detach()
+                    if args.accum_neighbour > 0 and j % 2 == 1:
+                        x_in = (x_in + args.accum_neighbour * torch.randn(x_in.shape, device=device,
+                                                                           generator=nbr_gen)).clamp(0, 1)
+                    d, loss_a, rec = siamese_grads(x_in, labels, batches, store, 1.0, eps, idx, wts, lam)
                     record |= rec
+                    if cnn is not None:
+                        dc, loss_c = cnn.grads(x_in, labels, batches, gens["bpool"], real01, idx, wts,
+                                               train_t, args.outer_chunk, eps)
+                        d, rec = cnn_branch.combine(d, dc, args.bpool_mix, args.bpool_weight)
+                        record |= rec | {"bpool_loss": round(loss_c, 5)}
                     if sub is not None:  # the subset trained alone under its own schedule, same real batch
-                        dsub, nested_loss, rec = siamese_grads(images.detach()[sub], labels[sub], sub_batches,
+                        dsub, nested_loss, rec = siamese_grads(x_in[sub], labels[sub], sub_batches,
                                                                sub_store, args.nested_weight, eps, idx, wts, lam)
+                        if cnn is not None:
+                            dsc, loss_sc = cnn.grads(x_in[sub], labels[sub], sub_batches, gens["bpool"],
+                                                     real01, idx, wts, train_t, args.outer_chunk, eps)
+                            dsub, rec_c = cnn_branch.combine(dsub, args.nested_weight * dsc, args.bpool_mix,
+                                                             args.bpool_weight)
+                            rec |= rec_c | {"bpool_loss": round(loss_sc, 5)}
                         d = d.index_add(0, sub, dsub)
                         record |= {"nested_loss": round(nested_loss, 5)} | {f"nested_{k}": v for k, v in rec.items()}
-                    dimages += d / n_acc
+                    draws.append(d)
                     outer_loss += loss_a / n_acc
+                dimages, rec_c = combine_draws(draws, args.accum_combine, args.accum_agree, args.gaf_tau)
+                del draws
+                record |= rec_c
                 record["accum"] = n_acc
                 if outer_mix:
                     record["ocutmix_area"] = round(outer_mix["mixed_frac"], 4)
@@ -969,7 +1140,13 @@ def main() -> None:
                 names = traj.names
                 # dL/dθ_T on a real batch, chunked; then pull it back through the stored training trajectory.
                 leaf = {k: v.requires_grad_(True) for k, v in zip(names, theta_T)}
-                idx, wts = sample_outer(batch_gen)
+                # accumulation here = the mean outer loss over A independent real batches (the gradient is linear in
+                # the loss, so this equals averaging A draws; the trajectory does not depend on the real batch)
+                outer = [sample_outer(batch_gen) for _ in range(n_acc)]
+                idx = torch.cat([o[0] for o in outer])
+                wts = torch.cat([o[1] for o in outer]) / n_acc
+                del outer
+                record["accum"] = n_acc
                 outer_loss, supcon_total = 0.0, 0.0
                 if args.tm_expert is not None:
                     tm = sum((tm_w[k] * (leaf[k] - tm_target[k]).pow(2)).sum() for k in names) / tm_norm
@@ -1049,6 +1226,35 @@ def main() -> None:
                 sep = (sep_w * (f @ f.T)).sum()
                 (args.sep_weight * sep).backward()
                 record["sep_loss"] = round(sep.item(), 5)
+            if args.dino_mode is not None:
+                x_syn = dd2018.train_view(render(), dd2018.sample_aug(len(labels_fine), dino_gen))
+                f = F.normalize(dino(x_syn), dim=1)
+                if args.dino_mode == "nn":
+                    with torch.no_grad():
+                        tgt = torch.stack([dino_real[dino_pools[c][(dino_real[dino_pools[c]] @ f[i]).argmax()]]
+                                           for i, c in enumerate(labels_fine.tolist())])
+                    dl = (1 - (f * tgt).sum(1)).mean()
+                elif args.dino_mode == "anchor":
+                    dl = (1 - (f * dino_real[dino_anchor]).sum(1)).mean()
+                else:
+                    dl = 0.0
+                    for c in range(len(classes)):
+                        ref = dino_real[dino_pools[c][torch.randint(len(dino_pools[c]), (256,), device=device,
+                                                                    generator=dino_gen)]]
+                        z = torch.cat([f[labels_fine == c], ref])
+                        d2 = torch.cdist(z, z).pow(2)
+                        k = torch.exp(-d2 / d2.detach()[d2.detach() > 0].median())
+                        m = int((labels_fine == c).sum())
+                        dl = dl + (k[:m, :m].mean() + k[m:, m:].mean() - 2 * k[:m, m:].mean()) / len(classes)
+                g_dino = torch.autograd.grad(dl, param)[0]
+                if args.dino_grad_blur > 0:
+                    g_dino = gaussian_blur(g_dino, args.dino_grad_blur)
+                g_main = param.grad.norm()
+                scale = args.dino_share / (1 - args.dino_share) * g_main / (g_dino.norm() + 1e-20)
+                param.grad.add_(scale * g_dino)
+                record["dino_loss"] = round(float(dl), 6)
+                record["dino_cos_to_main"] = round(float((g_dino * (param.grad - scale * g_dino)).sum()
+                                                         / (g_dino.norm() * g_main + 1e-20)), 4)
             if args.observer_ce > 0:
                 x_syn = dd2018.train_view(render(), dd2018.sample_aug(len(labels), obs_gen))
                 obs = F.cross_entropy(observer(x_syn), labels)

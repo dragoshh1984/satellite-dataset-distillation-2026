@@ -59,6 +59,9 @@ def build_model(arch: str, num_classes: int) -> nn.Module:
     elif arch == "swin_t":
         model = models.swin_t(weights=models.Swin_T_Weights.IMAGENET1K_V1)
         model.head = nn.Linear(model.head.in_features, num_classes)
+    elif arch == "resnet34":  # diagnostic only: the distiller's --bpool-arch, never in the panel
+        model = models.resnet34(weights=models.ResNet34_Weights.IMAGENET1K_V1)
+        model.fc = nn.Linear(model.fc.in_features, num_classes)
     elif arch in ("vgg16", "vgg16_bn"):  # diagnostic only (stem vs BatchNorm question), never in the panel
         weights = models.VGG16_Weights.IMAGENET1K_V1 if arch == "vgg16" else models.VGG16_BN_Weights.IMAGENET1K_V1
         model = getattr(models, arch)(weights=weights)

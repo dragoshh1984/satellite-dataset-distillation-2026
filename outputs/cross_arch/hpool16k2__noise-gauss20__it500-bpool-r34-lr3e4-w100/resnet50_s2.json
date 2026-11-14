@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__noise-gauss20__it500-bpool-r34-lr3e4-w100",
+ "data": "outputs/runs/hpool16k2__noise-gauss20__it500-bpool-r34-lr3e4-w100/eval/eval_data",
+ "arch": "resnet50",
+ "aug": "baseline",
+ "seed": 2,
+ "lr": 0.001,
+ "best_val_acc": 0.1654320987654321,
+ "best_epoch": 4,
+ "sec": 12.6,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.2856743335723877,
+   "validation_accuracy": 0.12049382716049382
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.1288726329803467,
+   "validation_accuracy": 0.13876543209876543
+  },
+  {
+   "epoch": 3,
+   "train_loss": 2.0450408458709717,
+   "validation_accuracy": 0.16197530864197532
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.8635708093643188,
+   "validation_accuracy": 0.1654320987654321
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.865241289138794,
+   "validation_accuracy": 0.15876543209876542
+  }
+ ],
+ "n_train": 10
+}

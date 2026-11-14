@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__cov-gauss20",
+ "data": "outputs/runs/hpool16k2__cov-gauss20/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "rot90",
+ "seed": 1,
+ "lr": 3e-05,
+ "best_val_acc": 0.5241975308641975,
+ "best_epoch": 5,
+ "sec": 27.8,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.298017978668213,
+   "validation_accuracy": 0.18839506172839507
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.9078731536865234,
+   "validation_accuracy": 0.3316049382716049
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.4774186611175537,
+   "validation_accuracy": 0.45555555555555555
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.1919456720352173,
+   "validation_accuracy": 0.5096296296296297
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.091515064239502,
+   "validation_accuracy": 0.5241975308641975
+  }
+ ],
+ "n_train": 10
+}

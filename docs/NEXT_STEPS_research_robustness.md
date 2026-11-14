@@ -138,6 +138,33 @@ Controls: real `hpool16k2__real20` (= `gvardiol_v3`) ViT 59.16 / panel 54.48; un
 | `hpool16k2__noise-gauss20__ocutmix-sc05` (same-class CutMix of the real scoring images, half of them; 1000 steps) | 49.68 / 53.83 / 55.58 | 53.03 | 26.5 / 53.8 / 57.8 | 46.01 | – | vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): −2.24 / −4.90; aug 47.43 (−1.65; CutMix evaluator 40.5 vs 41.4) | |
 | `hpool16k2__noise-gauss20__tilt-easy8` (outer batch tilted toward images the head pool agrees on, γ 8, mix 0.25; 1000 steps) | 51.38 / 55.83 / 59.36 | 55.52 | 35.3 / 61.1 / 61.1 | 52.52 | – | vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): +0.25 / +1.61; aug 49.49 (+0.41). Panel gain is all RN50 (+5.9; per seed 36.7/42.0/27.3 vs 26.5/34.8/26.9); ConvNeXt −0.2, Swin −1.0. Best noise-init arm on all three numbers, no win (needs +2). Sim 56.21 vs 56.71 | |
 | `hpool16k2__noise-gauss20__tilt-hard` (outer batch tilted toward images the head pool disagrees on, γ 1, mix 0.5; 1000 steps) | 51.53 / 55.31 / 57.33 | 54.72 | 30.0 / 56.5 / 59.8 | 48.78 | – | vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): −0.55 / −2.13; aug 48.52 (−0.56). ConvNeXt −4.8, Swin −2.3, RN50 +0.6. Opposite of `tilt-easy8` (+1.61 panel): emphasising disputed images hurts transfer. Sim 55.51 vs 56.71 | |
+| `hpool16k2__cov-gauss20` (Gaussian init coverage-pretrained 3000 it, then plain recipe; 1000 steps) | 51.90 / 55.70 / 56.47 | 54.69 | 27.2 / 58.2 / 58.4 | 47.92 | – | vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): −0.58 / −2.99; aug 48.38 (−0.70). Panel loss spread: ConvNeXt seed 0 51.1 and Swin seed 2 49.3 are the outliers (others level). Sim +14 at step 50, level from 150, 55.14 vs 56.71 at 1000 | |
+| `hpool16k2__noise-gauss20-iseed2` (plain recipe, Gaussian noise drawn with seed 2 — replicate of `gvardiol_v11`'s init) | 52.02 / 56.37 / 57.19 | 55.19 | 32.2 / 53.5 / 58.4 | 48.03 | – | **Replicate of the control.** vs `gvardiol_v11` (55.27 / 50.91 / aug 49.08): −0.08 / **−2.88**; aug 49.29 (+0.21). Same recipe, different noise draw, panel differs by 2.9 (ConvNeXt −7.8, Swin −3.7, RN50 +2.8) → panel noise floor between init draws ≈ 3, larger than every panel delta seen so far | |
+| `hpool16k2__hagn-gauss20` (head-agnostic pre-step 300 it, then plain recipe) | 51.19 / 55.38 / 56.96 | 54.51 | 37.6 / 55.4 / 58.2 | 50.40 | – | vs `gvardiol_v11` (55.27 / 50.91 / 49.08): −0.76 / −0.51 / aug 48.40 (−0.68); vs mean of v11+iseed2 (55.23 / 49.47 / 49.19): −0.72 / +0.93 / −0.79 — all inside the init-draw spread (F9). **Pre-step did not optimise** (loss 0.79 → 1.88, mean_pair_cos 0.34 → 0.04) → tests a perturbed-noise init, not the head-agnostic idea. RN50 37.6 is the highest of any noise arm (v11 29.4, iseed2 32.2, tilt-easy8 35.3) | |
+| `hpool16k2__noise-gauss20__acc4u100` (4× gradient accumulation for steps 0–100) | 52.62 / 54.86 / 59.53 | 55.67 | 33.7 / 62.3 / 62.7 | 52.94 | – | vs `gvardiol_v11` (55.27 / 50.91 / 49.08): +0.40 / **+2.03** / aug 50.07 (+0.99) → **formally meets the win rule** (panel ≥ 2, nothing lost). Caveat: the rule assumes noise ≈ 1.1; the control replicate (F9) shows panel spread 2.9 between init draws, so +2.03 is inside it. vs mean of v11+iseed2 (55.23 / 49.47 / 49.19): +0.44 / +3.47 / +0.88. Panel cells RN50 31.9/29.8/39.5, ConvNeXt 61.8/57.9/67.2, Swin 60.5/70.5/57.3. Stacking edit held for the user (see JOURNAL 09:15) | |
+| `hpool16k2__noise-gauss20__it500` (plain recipe, 500 iterations — control for the it500 sweep and the bpool arms) | 49.46 / 52.37 / 55.26 | 52.36 | 27.0 / 55.6 / 60.4 | 47.64 | – | **Control, not a candidate.** vs `gvardiol_v11` (1000 it): −2.91 ViT / −3.27 panel / aug 46.24 (−2.84). Seed 42 val 47.01. Sim val (unseen heads) 54.7 at 500 vs v11 55.4. All it500 arms compare to this row, not to v11 | |
+| `hpool16k2__noise-gauss20__it500-bpool-r34-norm` (ViT + ResNet-34 image gradients, unit-normalised 50/50 merge, 500 it) | 46.59 / 48.86 / 51.98 | 49.14 | 23.1 / 50.9 / 57.7 | 43.93 | – | vs `__it500` control (52.36 / 47.64 / 46.24): **−3.22 / −3.71 / aug 43.47 (−2.77)** — lower on every column, RN50 included (−3.9; ConvNeXt −4.7, Swin −2.7). Not a win. Seed 42 val 40.9 (control 47.0). ViT↔ResNet image-gradient cosine ≈ 0 every step; ResNet outer loss 2.29 → ~1.7–1.9 | |
+| `hpool16k2__noise-gauss20__it500-bpool-r34-pcg` (as `-norm`, PCGrad projection when cos < 0; ResNet lr 1e-3) | 47.31 / 49.31 / 53.41 | 50.01 | 25.5 / 48.6 / 57.3 | 43.77 | – | vs `__it500` (52.36 / 47.64 / 46.24): **−2.35 / −3.87 / aug 43.88 (−2.36)**, same picture as `-norm`; vs `-norm` +0.87 (inside noise). Projection fired on ~53 % of steps (cos sign ≈ random) | |
+| `hpool16k2__noise-gauss20__it500-bpool-r34-lr3e4-norm` (as `-norm`, ResNet inner lr 3e-4 = real ResNet-34's best) | 48.49 / 49.19 / 52.86 | 50.18 | 30.3 / 52.1 / 53.3 | 45.23 | – | vs `__it500` (52.36 / 47.64 / 46.24): **−2.18 / −2.41 / aug 44.27 (−1.97)**. **RN50 +3.3** (27.0 → 30.3; lr-1e-3 norm was 23.1) but ConvNeXt −3.5, Swin −7.1: the matched CNN signal moves the CNN judge up and the transformers down. RN50 init-draw spread ≈ 4 (29.4–33.7 across noise controls), so +3.3 is suggestive, not established; vs lr-1e-3 `-norm` +1.04 (inside noise). ResNet outer loss 2.22 → 1.2 (1e-3 run: ~1.7–1.9) | |
+| `hpool16k2__noise-gauss20__it500-bpool-r34-lr3e4-w100` (ResNet-34 gradient only, inner lr 3e-4; diagnostic) | 16.35 / 15.04 / 16.12 | 15.84 | 21.1 / 19.7 / 15.7 | 18.84 | 15.51 | ViT near chance as expected; **but RN50 also falls (21.1 vs control 27.0)** — the pure ResNet-34 signal does not transfer even to the held-out CNN. Weakens the 'CNN signal helps CNNs' reading of lr3e4-norm's RN50 +3.3 (more likely noise or an interaction with the ViT term). Open check: real R34 on this set (does it fit its own simulator?) | |
+| `hpool16k2__noise-gauss20__it500-dino-nn25` (DINOv2 pull to nearest same-class real image, 25 % of update) | 48.52 / 53.09 / 53.06 | 51.56 | 26.8 / 52.7 / 52.1 | 43.87 | 45.96 | vs `__it500` (52.36 / 47.64 / 46.24): −0.80 / **−3.77** / −0.28. Swin −8.3, ConvNeXt −2.9, RN50 −0.2: being closer to real in DINOv2 space did not make the set transfer better; Swin is the main loser (also −7.1 in lr3e4-norm; Swin seed spread in the control is 53.8–66.9, so single-arm Swin deltas are noisy). DINO nn loss 0.56 → ~0.05; cos to main ≈ 0 throughout | |
+| `hpool16k2__noise-gauss20__it500-dino-anc25` (DINOv2 pull to a fixed random same-class real anchor per image, 25 %) | 48.91 / 52.35 / 54.96 | 52.07 | 23.6 / 53.3 / 59.4 | 45.43 | 46.04 | vs `__it500` (52.36 / 47.64 / 46.24): −0.29 / −2.21 / −0.20. Swin level (−1.0; nn25 was −8.3), RN50 −3.4, ConvNeXt −2.3. Not a win; panel loss smaller than nn25 (−3.77). Anchor loss 0.81 → ~0.06 | |
+| `hpool16k2__noise-gauss20__it500-dino-dist25` (DINOv2 per-class RBF-MMD² to 256 real features, 25 %) | 50.15 / 53.16 / 54.40 | 52.57 | 27.7 / 59.4 / 59.6 | 48.91 | 46.97 | vs `__it500` (52.36 / 47.64 / 46.24): **+0.21 / +1.27 / +0.73 — first arm of the campaign above the control on all three yardsticks.** ConvNeXt +3.8, RN50 +0.7, Swin −0.8. Not a win by the rule (needs ≥ +2) and inside the noise floor on one seed; candidate for replicates (distillation seed / init seed) and a share sweep (dist50). MMD 1.11 → ~0.17 | |
+| `hpool16k2__noise-gauss20__it500-acc4u100` (`--accum 4 --accum-until 100`) | 51.78 / 54.49 / 57.56 | **54.61** | 30.1 / 57.9 / 60.2 | 49.41 | 47.89 | vs `__it500` (52.36 / 47.64 / 46.24): **+2.25 / +1.77 / +1.65 → WIN** (ViT ≥ +2, nothing lost; all three up). Second independent confirmation of acc4u100 (1000-it run: panel +2.03 vs v11). RN50 +3.1, ConvNeXt +2.3, Swin −0.2. Stacking deferred to the end of the acc sweep, per the plan (§ accumulation sweep: best setting stacked after the sweep). Every seed above control (+2.3 / +2.1 / +2.3). Sim lead +12 at step 50 → ~+1.5 by 400–450 | |
+| `hpool16k2__noise-gauss20__it500-acc2u100` (`--accum 2 --accum-until 100`) | 51.56 / 53.43 / 56.42 | 53.80 | 31.5 / 58.3 / 60.1 | 49.98 | 47.79 | vs `__it500` (52.36 / 47.64 / 46.24): +1.44 / **+2.34** / +1.55 → **WIN on the panel** (nothing lost). vs acc4u100 (54.61 / 49.41 / 47.89): −0.81 / +0.57 / −0.10 — the two are tied within noise. Each seed above control (+2.1 / +1.1 / +1.2) | |
+| `hpool16k2__noise-gauss20__it500-acc4u200` (`--accum 4 --accum-until 200`) | 51.78 / 55.63 / 59.01 | **55.47** | 38.7 / 61.0 / 57.0 | **52.21** | **49.32** | vs `__it500` (52.36 / 47.64 / 46.24): **+3.11 / +4.57 / +3.08 → WIN on all three**; RN50 +11.7, Swin −3.4 (inside Swin seed spread). Beats 1000-it v11 (55.27 / 50.91 / 49.08) on all three at half the steps; vs acc4u100 (54.61) +0.86 (per seed +0.00 / +1.14 / +1.45). Best it500 noise-start ViT so far | |
+| `hpool16k2__noise-gauss20__it500-acc8u100` (`--accum 8 --accum-until 100`) | 50.37 / 55.63 / 57.56 | 54.52 | 32.8 / 53.7 / 55.7 | 47.38 | 47.93 | vs `__it500` (52.36 / 47.64 / 46.24): +2.16 / −0.26 / +1.69 → WIN on ViT only (panel flat); vs acc4u200: −0.95 / −4.83 / −1.39; vs acc4u100 (54.61) −0.09, vs acc4u200 (55.47) −0.95. 8 draws to step 100 ≈ 4 draws to step 100; the longer window (acc4u200) is better at similar cost (1200 vs 1100 draws) | |
+| `hpool16k2__noise-gauss20__it500-acc4u200-and75` (`--accum-combine and --accum-agree 0.75`; control acc4u200) | 52.20 / 55.51 / 58.07 | 55.26 | 28.5 / 56.2 / 60.6 | 48.42 | 48.39 | vs acc4u200 (55.47 / 52.21 / 49.32): −0.21 / −3.79 / −0.93 → not a win; panel loss driven by RN50 (−10.2; ConvNeXt −4.8, Swin +3.6), beyond the ±2 panel noise (F9) but single seed. Draws nearly independent (draw_cos 0.02–0.15, 3-of-4 sign agreement ≈ 0.65 vs 0.625 chance) → the mask drops a near-random ~35 % of pixels; images keep the same layout (layout corr vs acc4u200 0.93 @50, 0.85 @200) | |
+| `hpool16k2__noise-gauss20__it500-acc4u200-vote` (`--accum-combine vote`; control acc4u200) | 51.73 / 54.40 / 57.43 | 54.52 | 37.9 / 58.8 / 60.4 | 52.37 | 48.40 | vs acc4u200 (55.47 / 52.21 / 49.32): −0.95 / +0.16 / −0.92 → tie, not a win; vs it500 +2.16 / +4.73 / +2.16. Sim val tracked and75 almost exactly (both ~0.9 below the mean arm from step 200 on) | |
+| `hpool16k2__noise-gauss20__it500-accs8x50-4x100-2x200` (`--accum-schedule 8:50,4:100,2:200`; same 1100 draws as acc4u200) | 51.16 / 56.20 / 58.17 | 55.18 | 33.5 / 58.1 / 61.0 | 50.89 | 48.40 | vs acc4u200 (55.47 / 52.21 / 49.32): −0.29 / −1.32 / −0.92 → not a win (panel −1.32 sits on the 1.3 loss line, inside the ±2 panel noise F9); vs acc8u100 54.52 +0.66; vs it500 +2.82. Sim val: led acc4u200 at 50–100 (+1.7 / +1.1), behind at 150–200 (−1.0 / −1.6), tied after — same shape as acc8u100 | |
+| `hpool16k2__noise-gauss20__it500-acc4u200-vmi03` (`--accum-neighbour 0.03`: every 2nd draw at images + N(0, 0.03²); control acc4u200) | 51.28 / 54.00 / 58.27 | 54.52 | 28.1 / 57.0 / 56.7 | 47.25 | 48.70 | vs acc4u200 (55.47 / 52.21 / 49.32): −0.95 / −4.96 / −0.62 → not a win; panel drop is mostly RN50 (−10.6). Sim val −2.0 at step 50, level by 100, then 0.4–1.2 below to the end | |
+| `hpool16k2__noise-gauss20__it500-acc4u200-fresh` (`--head-pool-fresh`: new random head every draw; control acc4u200) | 51.93 / 57.75 / 58.40 | 56.03 | 27.4 / 60.4 / 56.2 | 47.99 | 50.10 | vs acc4u200 (55.47 / 52.21 / 49.32): +0.56 / −4.22 / +0.78 → not a win by the rule; panel loss is RN50 only (−11.3; ConvNeXt −0.6, Swin −0.8). Best ViT and best aug of the noise-init it500 arms; vs it500 +3.67. Sim val +0.9 at 100/150 and 350/400, level at 200–300 and 450 | |
+| `hpool16k2__noise-gauss20__it500-acc4u200-di50` (`--inner-area-min 0.5`: wider random crops in the simulated evaluator; control acc4u200) | 52.12 / 54.42 / 57.80 | 54.78 | 34.4 / 58.6 / 65.1 | 52.69 | 48.88 | vs acc4u200 (55.47 / 52.21 / 49.32): −0.69 ViT / +0.48 panel / −0.44 aug → tie (Swin +8.1 — highest Swin of any noise-init set; RN50 −4.3, ConvNeXt −2.4); vs it500 +2.42. Sim val −4.1 at step 50, +0.6 at 150, −2.9 at 250, level by 400 | |
+| `hpool16k2__real20__acc4u200` (`gvardiol_v3` recipe, 1000 it, real20 init + `--accum 4 --accum-until 200`; control `gvardiol_v3`) | 54.05 / 57.48 / 61.19 | 57.57 | 28.4 / 67.1 / 62.0 | 52.51 | 51.61 | vs `gvardiol_v3` (59.16 / 54.48 / 52.19; ViT seeds 55.70 / 60.37 / 61.41): −1.59 / −1.97 / −0.58 → not a win (panel loss is Swin −7.2; RN50 +1.6, ConvNeXt −0.3). Sim val +3.4 / +3.9 / +3.0 / +3.5 at steps 50–200 (accumulation phase), then 0–2.8 below to step 800, level 850–950 (58.5 vs 58.5). On noise init the same change gave +3.1 ViT; on real init the early lead does not survive single-draw steps | |
+| `hpool16k2__mix50-gauss20__it500` (init 0.5·real20 + 0.5·gauss20, 500 it; controls real/noise it500) | 51.19 / 56.15 / 59.16 | 55.50 | 26.6 / 60.7 / 64.7 | 50.67 | 49.71 | vs real it500 (55.58 / 52.34 / 49.08): −0.08 / −1.67 / +0.63; vs noise it500 (52.36 / 47.64 / 46.24): +3.14 / +3.03 / +3.47 → recovers the full real-vs-noise gap, no win over real. Seed 42 49.31 / 0.6296; Kaggle public 0.63678 | |
+| `hpool16k2__mix70-gauss20__it500` (init 0.7·real20 + 0.3·gauss20, 500 it; controls real/noise it500) | 51.78 / 55.80 / 58.59 | 55.39 | 33.0 / 61.5 / 62.8 | 52.41 | 49.40 | vs real it500 (55.58 / 52.34 / 49.08): −0.19 / +0.07 / +0.32 → tie; vs noise it500: +3.03 / +4.77 / +3.16. Seed 42 50.77 / 0.6369 (best it500 init on seed 42, does not carry to seeds 0–2); Kaggle public 0.64196 | |
+| `hpool16k2__real20__it500-flow8` (latent distillation through frozen flow-matching prior `outputs/flow_prior/w64`, 8 Euler steps, z0 = G⁻¹(real20); 500 it; control real it500) | 55.93 / 56.37 / 50.42 | 54.24 | 33.7 / 66.6 / 66.2 | **55.51** | 48.42 | vs real it500 (55.58 / 52.34 / 49.08): −1.34 / **+3.17** / −0.66 → misses the win rule by 0.04 on ViT (borderline, inconclusive; seed 2 −7.6, seeds 0/1 +3.3/+0.3). Panel 55.51 is above every 1000-it set (gvardiol_v3 54.48, v4 53.87); ConvNeXt +4.6, Swin +1.7, RN50 +3.2. Start handicap: 8-step round trip drops real20 sim val 47.8 → 14.0 %. Seed 42 50.22 / 0.6342; Kaggle public 0.63925. Follow-up queued: 1000-it `hpool16k2__real20__flow8` | |
+| `hpool16k2__real20__flow8` (same as it500-flow8, 1000 it; lr 0.01 cosine) | 40.49 / 40.72 / 35.65 | 38.95 | 32.7 / 46.6 / 47.9 | 42.40 | 33.52 | vs it500-flow8 (54.24 / 55.51 / 48.42): −15.3 / −13.1 / −14.9. Stuck at 23–29 % official from step 100 to 450 while lr ≥ 0.005, recovered only to ~38 % by 1000. The longer schedule keeps lr high too long for the latent path; next formulation: 1000 it at --lr 0.005. Seed 42 39.19 / 0.5790; Kaggle public 0.57406 | |
 
 ## Queue reorder (user, 2026-11-07 10:40: "why so many exp with real init?")
 
@@ -264,3 +291,86 @@ or stops producing value.
 ## Dropped
 
 λ seed-42 anchor, bit-exact transform, repulsion init, raw-distribution probes, all recipe A/B (seed-42-only) runs.
+
+## Accumulation sweep (user, 2026-11-10 10:20)
+
+`acc4u100` formally won (panel +2.03 vs `gvardiol_v11`, F9 caveat). User: "acc should be done", but first sweep
+the knob with short runs and stack the best setting on the rest of the queue.
+
+- Screening length: 500 iterations (`it500`), noise start `gaussian_n20_s0_p0`, seed 1, plain `hpool16k2` otherwise.
+  Control: `hpool16k2__noise-gauss20__it500` (no noise-start it500 run existed).
+- Arms (`acc<A>u<U>` = average A independent draws per step for steps < U):
+  | arm | A | U | extra draws | est. hours |
+  |---|---|---|---|---|
+  | `__it500` (control) | 1 | – | 0 | 1.8 |
+  | `__it500-acc4u100` | 4 | 100 | 300 | 2.9 |
+  | `__it500-acc2u100` | 2 | 100 | 100 | 2.2 |
+  | `__it500-acc4u200` | 4 | 200 | 600 | 3.9 |
+  | `__it500-acc8u100` | 8 | 100 | 700 | 4.3 |
+  | `__it500-acc2u500` | 2 | 500 (whole run) | 500 | 3.6 |
+- Read on all three yardsticks vs the it500 control. Panel deltas below ~3 are inside the init-draw spread (F9);
+  ViT / aug deltas ≥ ~1 are meaningful at one seed.
+- After the sweep: the best setting is stacked on every compatible pending arm (stacking rule), with that arm's
+  control re-pointed. Real-start `it500` arms compare against `hpool16k2__real20__it500` (55.58 / 52.34 / 49.08).
+- Not covered (needs code): accumulating only over heads or only over real batches; a ramp-down schedule.
+
+## Backbone pool: ViT + ResNet-34 (user, 2026-11-10 11:00)
+
+Why now: RN50 is the weakest column of nearly every distilled set (19–38 %, often below the undistilled 32.2 %), which
+fits images steered by one ViT. The old trigger (§ gate, panel mean ≥ +2) did not fire; the per-architecture pattern
+is the better reason. RN50 / ConvNeXt-T / Swin-T stay held-out judges, so the second backbone is **ResNet-34**
+(torchvision IMAGENET1K_V1; not EuroSAT).
+
+Code: `src/landcover/cnn_branch.py` + `--bpool-arch/--bpool-lr/--bpool-mix/--bpool-weight` in the distiller.
+- Simulated CNN evaluator = panel recipe (AdamW wd 0.05, cosine over 5 epochs, one batch per epoch, fresh 10-way head
+  per step), inner lr 1e-3 (RN50's panel lr; **assumption**, not tuned for ResNet-34).
+- BatchNorm: inner training uses whole-batch statistics; the scored model uses running statistics
+  r_T = 0.9^5·r_0 + Σ 0.1·0.9^(5−t)·s_t, and the outer gradient also flows through r_T into the images.
+- Merge: `norm` = 0.5·ĝ_vit + 0.5·ĝ_cnn (unit-normalised), rescaled to |g_vit|; `pcgrad` = drop each gradient's
+  component along the other when cos < 0, then `norm`. Every step logs `bpool_cos` and `bpool_norm_ratio`.
+- Smoke (2026-11-10): hand-written reverse pass vs autograd through a full unroll (ResNet-18, 4 images, 3 steps):
+  cos 1.000000, rel err 9e-4; the running-statistics path alone changes the gradient by cos 0.996 on that toy.
+
+Queue (front): `smoke__bpool-cos` (8 steps each from v3, acc4u100 and noise; reads the ViT↔CNN gradient cosine),
+then the it500 control, `__it500-bpool-r34-norm`, `__it500-bpool-r34-pcg`, then the accumulation sweep.
+Read vs `hpool16k2__noise-gauss20__it500`; RN50 column first. Cost estimate ≈ 1.3× per step (unmeasured).
+
+Backbone pool × accumulation (user, 2026-11-10 11:05): probe later. The code already composes: with `--accum A`
+each of the A draws runs the ViT branches and the ResNet-34 branch and merges them before averaging, so it needs no new
+code, only queue lines (e.g. `__it500-bpool-r34-norm-acc4u100`). Two variants worth separating:
+(a) merge per draw, then average (what the code does); (b) average each backbone over A draws, then merge once (would
+need a small change; the merge sees lower-noise gradients, so `bpool_cos` and PCGrad's conflict test become less noisy).
+Not queued yet; decide after the smoke cosine and the two it500 bpool arms.
+
+Backbone-pool weight sweep (user-agreed 2026-11-10 13:05, **not queued yet**): after `__it500-bpool-r34-norm` has its
+panel numbers (~16:30). If RN50 rises and ViT holds → queue `bpool-r34-w100` (`--bpool-weight 1.0`, ResNet-only signal)
+and `bpool-r34-w25` (`--bpool-weight 0.25`). If nothing moves → `w100` first (separates "CNN signal does not transfer"
+from "50/50 dilutes it"). Raw ResNet gradient is 7–29× the ViT's, so "more signal" = higher w in the norm mix, not
+the raw-scale `fixed` mix.
+Conditional (user 2026-11-10 14:10): **only if** `__it500-bpool-r34-norm` panel beats the it500 control (47.64), queue
+`hpool16k2__noise-gauss20__bpool-r34-norm` at 1000 iterations (control `gvardiol_v11`, like-for-like with acc4u100).
+Reason: each net gets half the update direction, so convergence is slower (ViT sim −3.8 at step 150, gap steady).
+Cost ≈ 4.1 h (1000 × 14.6 s). Proposed order: before the weight sweep.
+
+### Matching the simulated ResNet-34 to the real one (user 2026-11-10 16:50: "match the resnet to help for real")
+- Real ResNet-34 (eval_cross_arch recipe, `--archs resnet34` diagnostic) lr sweep on `none__real10`, seeds 0–2 mean:
+  1e-4 26.5 · **3e-4 43.2** · 1e-3 34.1 · 3e-3 20.3 · 1e-2 10.5. The distiller used 1e-3 (RN50's panel lr) → mismatched.
+- Fidelity (`scripts/bpool_fidelity.py`, 8 sets, sim = 8 draws of `CNNBranch.sim_accuracy`, real = seeds 0–2):
+  Spearman(sim, real best) = **0.64 at 3e-4** vs **0.17 at 1e-3**; vs real last epoch 0.74 / 0.52.
+- The 1e-3 bpool set *did* learn the net it simulated: real R34 @ 1e-3 best 39.1 vs it500 36.0 (+3.1), but at 3e-4 it is
+  38.7 vs 43.4 (−4.7) and RN50 −3.9 → it fit one evaluator configuration, not ResNets in general (n = 1 set; tentative).
+- Queue: `__it500-bpool-r34-lr3e4-norm` then `__it500-bpool-r34-lr3e4-w100` (the 1e-3 w100 replaced). Control `__it500`.
+
+### DINOv2 realism prior (user 2026-11-10 17:20–17:35: "try all 3", "Yes go")
+- Free check (`scripts/dino_realism.py`, `outputs/dino_realism/table.csv`): DINOv2-B/14-reg CLS distance of each scored
+  set's 10 images to same-class real train images vs its scores. Noise-init sets (n = 19 panel / 17 ViT), Spearman ρ:
+  nearest-neighbour distance vs panel −0.70, vs aug −0.74, vs ViT −0.84, vs RN50 −0.61; centroid / MMD ≈ −0.5.
+  All sets (n = 35): −0.27 (real-init sets sit close to real by construction). **Correlational**: a badly optimised run
+  may both keep noise and score low (common cause) — the arms test the causal direction.
+- Provenance: DINOv2 is trained on LVD-142M (web images retrieved around curated seed sets); not EuroSAT-fine-tuned.
+  EuroSAT is not among its curation seed datasets as far as known (unverified here); low but non-zero risk, recorded.
+- Code: `--dino-mode nn|anchor|dist --dino-share s` (pixels only). Prior gradient rescaled every step to share s of the
+  update. Smoke (6 steps, outputs/smoke_runs/dino_*): DINO loss nn 0.56→0.42, anchor 0.81→0.66, dist 1.11→0.72;
+  cosine between prior and distillation gradients ≈ 0 (|·| ≤ 0.04).
+- Queue: `__it500-dino-nn25`, `__it500-dino-anc25`, `__it500-dino-dist25` after the two lr3e4 bpool arms, before the
+  accumulation sweep (user agreed). Control `__it500` (52.36 / 47.64 / 46.24).

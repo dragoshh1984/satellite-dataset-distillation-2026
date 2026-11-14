@@ -204,5 +204,75 @@ disagree on makes it transfer worse.
 **Caveats:** one distillation seed each; the easy-tilt panel gain is carried by RN50, the noisiest panel member
 (per-seed 36.7 / 42.0 / 27.3 vs 26.5 / 34.8 / 26.9). The simulated score did not separate the two arms at step 1000.
 
+**Update 2026-11-09 23:30 — downgraded to open.** The control's own replicate (`noise-gauss20-iseed2`, same recipe, other noise draw) scores panel 48.03 vs `gvardiol_v11` 50.91 (−2.88). Both tilt deltas (+1.61, −2.13) are inside that init-draw spread, so this finding is not established by these runs.
+
 **Would change it:** a second distillation seed of `tilt-easy8` (and of v11) — if the panel margin holds ≥ +1.5 with
 ConvNeXt/Swin flat, upgrade to supported; if it collapses, the RN50 gain was seed noise.
+
+## F9. A single distillation run cannot resolve panel differences below ~3 points — supported (one replicate pair)
+
+**Plain:** two runs of the exact same recipe, differing only in the random noise the images start from, land 2.9 apart
+on the panel mean. Any single-run panel difference smaller than that could be luck.
+
+**Evidence (2026-11-09):** `gvardiol_v11` vs `hpool16k2__noise-gauss20-iseed2`: ViT 55.27 vs 55.19 (Δ 0.08), panel
+50.91 vs 48.03 (Δ 2.88; ConvNeXt 61.3 vs 53.5, Swin 62.1 vs 58.4, RN50 29.4 vs 32.2), unseen-aug 49.08 vs 49.29 (Δ 0.21).
+ViT and unseen-aug (both ViT-based) are stable across init draws; the CNN/Swin panel is not.
+
+**Consequence:** the +2 win bar on the panel is below the init-draw noise. Panel claims need ≥ 2 distillation seeds per
+arm (and per control); ViT / aug deltas ≥ 1 are already meaningful at one seed. Affects F7, F8 and every panel
+comparison in the Results table.
+
+**Would change it:** more replicates of the control (iseed3, iseed4) — if they cluster near one value, v11 or iseed2 was the
+outlier and the floor is smaller.
+
+**F9 correction (2026-11-10 10:40):** a third draw of the same control already existed, `hpool16k2__noise-gauss20-iseed1`
+(2026-11-07): ViT 55.16, panel 52.01, aug 49.32. Over the three draws (v11, iseed1, iseed2): ViT 55.21 ± 0.06 (sd),
+panel **50.32 ± 2.06** (range 3.98), aug 49.23 ± 0.13. Earlier text that compared arms to "the mean of v11+iseed2"
+should use the three-draw mean. Re-read: `acc4u100` panel 52.94 = +2.62 (≈ 1.3 sd), `tilt-easy8` 52.52 = +2.20 —
+both above the three-draw mean but inside the observed range (48.03–52.01 … 52.94 is just above its top).
+
+## F10. The starting noise sets each image's layout; changing the loss only retextures it — supported (diagnostic, 2026-11-11)
+
+**Plain:** every noise-start arm that shares the same starting noise ends with roughly the same picture per class. The
+auxiliary losses (DINO prior, accumulation) change texture, not layout. A different starting noise gives a different
+layout. The DINO prior did reach its target: DINO sees the images as 5–7× closer to real, through changes a person
+cannot see.
+
+**Evidence:** layout correlation = Pearson correlation of 8×8 block means, per image and per channel, mean-centred,
+averaged over the 20 images (1 = same layout, 0 = unrelated; script in the 2026-11-11 JOURNAL entry):
+- independent init draws s0 vs s1: −0.01; 1000-it finals from init s1 / s2 vs init s0: 0.06 / 0.04;
+- final vs its own starting noise: 0.43–0.51;
+- same init, it500 arms vs it500 control: dino-nn25 0.60, dino-anc25 0.58, dino-dist25 0.58, acc4u100 0.63,
+  acc2u100 0.70; only the ResNet-only `bpool-r34-lr3e4-w100` departs (0.31);
+- same init, distillation seeds 2–5 vs seed 1 at step 100: 0.63–0.66.
+- DINO re-score of the final sets (DINOv2-B/14-reg, cached real train features): nearest-real cosine distance control
+  0.372 → nn25 0.047 / anc25 0.052 / dist25 0.090; per-class RBF-MMD² 0.781 → 0.593 / 0.319 / 0.158; mean |Δpixel| from
+  init unchanged (28.3 vs 28.2–29.1 / 255). Logged cos(g_dino, g_main) stayed within −0.01…+0.04.
+
+**Consequence:** at a 25 % gradient share, a full-resolution DINO term finds an imperceptible, high-frequency route to
+"real in DINO space", and the layout stays where the init noise put it (extends F6). To make an auxiliary loss
+change what the images look like, it has to act on low frequencies or start from an init with no layout.
+
+**Would change it:** a DINO arm restricted to low frequencies (blurred DINO gradient, or a flat init) that still
+correlates ≥ 0.55 with the control's layout.
+
+## F11. Real/noise mixed starts and a flow-matching image prior — mixes tie the real start; the prior is the first arm to lift the panel by > 3 — tentative (one run each, 500 it, 2026-11-14)
+
+**Claim (plain):** starting from a 50/50 or 70/30 blend of real and noise images is as good as starting from real
+images, no better. Optimising the images through a learned image prior (the set can only contain images the prior can
+produce) lifts the other-architecture score by 3 points, but costs 1.3 on the ViT seed mean, mostly one bad seed.
+
+**Evidence** (ViT seeds 0–2 mean / panel mean / aug mean; control `hpool16k2__real20__it500` 55.58 / 52.34 / 49.08,
+noise it500 52.36 / 47.64 / 46.24):
+- `mix50-gauss20__it500` 55.50 / 50.67 / 49.71; `mix70-gauss20__it500` 55.39 / 52.41 / 49.40.
+- `real20__it500-flow8` 54.24 (55.93 / 56.37 / 50.42) / **55.51** (RN50 33.7, ConvNeXt 66.6, Swin 66.2) / 48.42.
+  Its 8-step round trip G(G⁻¹(real20)) starts at 14.0 % sim val vs 47.8 % for real20 itself.
+- Kaggle public: 0.63678 / 0.64196 / 0.63925.
+
+**Caveats:** single distillation seed; F9 puts the panel noise floor near 3 points, so +3.17 is at the floor, not
+above it. The flow arm also starts handicapped (lossy inversion), so the prior's effect and the start's are confounded.
+
+**Would change it:** the 1000-it `hpool16k2__real20__flow8` (queued) holding panel ≥ 55.5 with ViT ≥ 57; a second
+distillation seed; a flow arm with an exact start (more inversion steps) separating prior from start.
+
+**Update 2026-11-14:** the 1000-it run at the same lr collapsed (ViT 38.95 / panel 42.40 / aug 33.52; stuck at 23–29 % while lr ≥ 0.005) — the latent path needs a lower lr on longer schedules; the 1000-it test of the claim is still open (`__lr0.5x`).

@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__real20__acc4u200",
+ "data": "outputs/runs/hpool16k2__real20__acc4u200/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "rot90",
+ "seed": 2,
+ "lr": 3e-05,
+ "best_val_acc": 0.6049382716049383,
+ "best_epoch": 5,
+ "sec": 36.3,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.323763370513916,
+   "validation_accuracy": 0.2777777777777778
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.7587175369262695,
+   "validation_accuracy": 0.40370370370370373
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.369732141494751,
+   "validation_accuracy": 0.5456790123456791
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.2079390287399292,
+   "validation_accuracy": 0.5950617283950618
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.0295448303222656,
+   "validation_accuracy": 0.6049382716049383
+  }
+ ],
+ "n_train": 10
+}
