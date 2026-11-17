@@ -276,3 +276,39 @@ above it. The flow arm also starts handicapped (lossy inversion), so the prior's
 distillation seed; a flow arm with an exact start (more inversion steps) separating prior from start.
 
 **Update 2026-11-14:** the 1000-it run at the same lr collapsed (ViT 38.95 / panel 42.40 / aug 33.52; stuck at 23–29 % while lr ≥ 0.005) — the latent path needs a lower lr on longer schedules; the 1000-it test of the claim is still open (`__lr0.5x`).
+
+## F12. Distilled sets keep their lead under a long training schedule; the seed-42 fit costs ~7 points of general quality — supported (3 seeds, 2026-11-17)
+
+**Plain:** when the evaluator trains for 3,000 steps instead of 5, the random-head sets still beat the photos they
+started from by 12–13 points, and the evaluation-aware set beats its own start by 10. The seed-42 fitting disappears
+(seed 42 behaves like any other seed), and on unseen seeds the robust set is 7 points better than the evaluation-aware
+one. The distilled pixels are better training examples, not only a trick on the first few steps.
+
+**Evidence** (`scripts/eval_long_schedule.py`: baseline.py recipe, cosine over 3,000 optimiser steps, final-step val acc,
+seeds 0–2 mean · seed 42; `outputs/long_schedule/`; JOURNAL 2026-11-17 00:40):
+
+| set | 5 steps | 3,000 steps |
+|---|---|---|
+| `none__real10` (real start) | 48.6 · 45.0 | 69.5 · 70.2 |
+| `gvardiol_v3` (random heads) | 59.2 · 53.0 | **82.4** · 82.3 |
+| `gvardiol_v4` (random heads + anchor) | 58.8 · 68.0 | 81.7 · 82.1 |
+| `haaland_start` (real start) | 48.1 · 47.1 | 65.5 · 65.1 |
+| `foden_v9` (seed-42 head + exact crops) | 45.5 · 83.2 | 75.4 · 83.3 |
+| `foden_v9__acc4u200` | 45.2 · 83.1 | 77.2 · 83.8 |
+
+- Distilled vs own start at 3,000: gvardiol +12.9 / +12.2, foden +9.9 / +11.7 — every seed positive (min +6.2).
+- Robust vs aware on unseen seeds at 3,000: +7.0 (v3), +6.3 (v4); on seed 42 they tie (82.3 vs 83.3).
+- Curves: distilled sets peak at steps 25–300 and drift down 0.4–2.4 by 3,000; real-photo controls rise to the end.
+  The robust sets reach their plateau by step ~25.
+- The 5-step reproduction check (`--steps 5`) matches the official histories to the digit.
+
+**Caveats:** one evaluator run per seed (no replicate of the long run); ViT-B/16 only; one step count (3,000); step-5
+numbers under the 3,000-step cosine are not the official 5-step numbers (lr not yet decayed). The seed-42 anchor of v4
+is worth nothing under the long schedule (82.1 vs v3 82.3).
+
+**Would change it:** a distilled set that falls to its start's level at a longer horizon (10k+ steps), or on another
+architecture under the long schedule (not run). Revises F6/F10: lock-in describes how the pixels are chosen, not what
+they are worth.
+
+**Paper relevance:** the host's floated "fixed ~3,000 steps" evaluation would rank our robust set first among our
+sets (82.4) and the leaderboard set second (75–77); the two real-photo controls trail by 10–13.

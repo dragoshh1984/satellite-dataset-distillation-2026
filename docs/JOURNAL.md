@@ -2146,3 +2146,51 @@ Queue: `griezmann_v3`, `vitinha_v2` (already queued), then these six (≈ 2 h 15
   reproduction check against the official runs.
 - Part B: research brief on whether Wang-style unrolled distillation is the ceiling for a fixed image budget when
   train and test share a distribution, or whether generative priors have a well-grounded advantage.
+
+## 2026-11-17 00:40 — Part A of the 16 Nov brief: our best sets under a 3,000-step schedule (`scripts/eval_long_schedule.py`)
+- Script = the brief's, saved verbatim as `scripts/eval_long_schedule.py` (imports baseline.py, never edits it). Worker
+  restarts were cheap: ~147 s per 3,000-step run, so `--persistent-workers` was not needed; every run uses the default
+  (baseline.py's) loader. Results: `outputs/long_schedule/<set>/vit_b_16_s<seed>_T3000.json` (+ `_T5.json` for the
+  5-step fills), logs `step1.log` / `step2.log`. `none__real10` candidate folder rebuilt at
+  `outputs/long_schedule/_candidates/none__real10/` (symlinks to `bellingham_v4` selection indices 0, 2, …, 18).
+- **Step 1, reproduction:** `--steps 5` reproduces the official runs to the digit — `gvardiol_v3` seed 0
+  26.57 / 40.37 / 49.11 / 53.88 / 55.70, `none__real10` seed 0 25.83 / 32.57 / 42.40 / 45.38 / 46.15 (both equal to
+  `eval_seed0/history.json`), `foden_v9` seed 42 best 83.23 (= `official.jsonl`). So the candidate folders are the
+  right images and the long runs use the official recipe.
+- **5-step fills (best of 5 epochs, seeds 0/1/2):** `foden_v9` 44.00 / 42.59 / 50.02 (mean 45.54);
+  `foden_v9__acc4u200` 44.22 / 39.65 / 51.65 (45.17); `haaland_start` 46.00 / 50.94 / 47.31 (48.08).
+- **Step 2, 3,000 steps** (final-step val acc; 5-step column = best epoch; `haaland_start` seed 42 = `foden` step-0
+  official 47.09, `none__real10` seed 42 = 45.04 from the 2026-11-07 entry):
+
+  | set | 5-step s0–2 mean · s42 | 3,000-step s0 / s1 / s2 · mean · s42 | Δ mean · Δ s42 | peak of the s0–2 mean curve · drift to the end |
+  |---|---|---|---|---|
+  | `foden_v9` | 45.5 · 83.2 | 75.1 / 73.6 / 77.5 · **75.4** · 83.3 | +29.8 · +0.1 | 77.8 @ 50 · −2.4 |
+  | `foden_v9__acc4u200` (final A) | 45.2 · 83.1 | 77.5 / 76.6 / 77.6 · **77.2** · 83.8 | +32.1 · +0.7 | 78.7 @ 25 · −1.5 |
+  | `gvardiol_v3` | 59.2 · 53.0 | 81.8 / 82.4 / 83.0 · **82.4** · 82.3 | +23.3 · +29.4 | 82.8 @ 300 · −0.4 |
+  | `gvardiol_v4` (final B) | 58.8 · 68.0 | 80.9 / 82.8 / 81.4 · **81.7** · 82.1 | +22.9 · +14.1 | 82.9 @ 300 · −1.2 |
+  | `haaland_start` (real start of foden) | 48.1 · 47.1 | 64.6 / 67.4 / 64.4 · **65.5** · 65.1 | +17.4 · +18.0 | 65.5 @ 2000 · 0.0 |
+  | `none__real10` (real start of gvardiol) | 48.6 · 45.0 | 71.0 / 66.9 / 70.5 · **69.5** · 70.2 | +20.9 · +25.2 | 69.5 @ 3000 · 0.0 |
+
+- **The comparisons the brief asked for:**
+  1. `foden_v9` vs its `haaland` start at 3,000 steps: the seed-42 fitting vanishes (83.3 on seed 42 = its seed-42 5-step
+     number, but now seeds 0–2 are 75.4, no longer 45), yet the set stays **+9.9 above the photos it started from**
+     (75.4 vs 65.5; per seed +10.5 / +6.2 / +13.1). Not a handicap. Seed 42 under this regime reads 85.9 at step 5
+     (lr not yet decayed) and settles to 83.3.
+  2. `gvardiol_v3`/`v4` vs `none__real10`: **+12.9 / +12.2** at 3,000 steps (82.4 / 81.7 vs 69.5) — more than the
+     +10.5 at 5 steps. The random-head gain is not a short-schedule artefact.
+  3. `foden_v9` vs `gvardiol` once the evaluator stops being exploitable: `gvardiol_v3` 82.4 vs `foden_v9` 75.4 on
+     the same unseen seeds (**+7.0**; `v4` +6.3; vs final A `acc4u200` +5.2). On seed 42 itself they tie (82.3 vs 83.3).
+     The robust set is the better training set; the evaluation-aware set paid ~7 points of general quality for its
+     seed-42 fit.
+  4. Curves: every distilled set peaks early (steps 25–300) and drifts down 0.4–2.4 points by step 3,000; both real-photo
+     controls keep rising to the end (peak at 2,000–3,000, no drift). The robust sets are flat from step ~25
+     (`gvardiol_v3` seed 0: 81.6 at 25, 81.8 at 3,000). Best-of-checkpoints numbers are picked on validation and are
+     0.5–3 points above the final-step numbers; the final step is the reported number.
+- **Against the brief's predictions:** (a) all sets gain — confirmed (+17 to +32); (b) gaps shrink — only partly: the
+  aware-vs-robust gap on unseen seeds shrinks from 14 to 7, but the distilled-vs-real gaps *grow* (foden: −2.5 → +9.9;
+  gvardiol: +10.5 → +12.9); (c) `foden_v9` ends below its start — **refuted** (+9.9); (d) `gvardiol` ends near
+  `none__real10` — **refuted** (+12.9). So the picture "distilled pixels mostly steer early training dynamics" is wrong
+  for this setup: the pixels carry training value that survives full head training. Relevant to Part B (optimisation
+  gap / long-schedule limit).
+- Single evaluator run per seed; three seeds agree on every sign above (smallest per-seed margin: foden vs haaland
+  seed 1, +6.2). Not in scope and not run: other architectures, augmentations, other step counts.
