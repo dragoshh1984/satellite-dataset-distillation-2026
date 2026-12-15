@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" width="900" height="420" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+<rect width="900" height="420" fill="#fcfcfa"/>
+<text x="70" y="26" font-size="16" font-weight="bold" fill="#1f2328">Official evaluator accuracy while the 10 images are optimised</text>
+<line x1="70" x2="750" y1="365.0" y2="365.0" stroke="#e4e6e8"/><text x="62" y="369.0" font-size="12" fill="#59636e" text-anchor="end">40</text>
+<line x1="70" x2="750" y1="302.0" y2="302.0" stroke="#e4e6e8"/><text x="62" y="306.0" font-size="12" fill="#59636e" text-anchor="end">50</text>
+<line x1="70" x2="750" y1="239.0" y2="239.0" stroke="#e4e6e8"/><text x="62" y="243.0" font-size="12" fill="#59636e" text-anchor="end">60</text>
+<line x1="70" x2="750" y1="176.0" y2="176.0" stroke="#e4e6e8"/><text x="62" y="180.0" font-size="12" fill="#59636e" text-anchor="end">70</text>
+<line x1="70" x2="750" y1="113.0" y2="113.0" stroke="#e4e6e8"/><text x="62" y="117.0" font-size="12" fill="#59636e" text-anchor="end">80</text>
+<line x1="70" x2="750" y1="50.0" y2="50.0" stroke="#e4e6e8"/><text x="62" y="54.0" font-size="12" fill="#59636e" text-anchor="end">90</text>
+<text x="70.0" y="383" font-size="12" fill="#59636e" text-anchor="middle">0</text>
+<text x="240.0" y="383" font-size="12" fill="#59636e" text-anchor="middle">500</text>
+<text x="410.0" y="383" font-size="12" fill="#59636e" text-anchor="middle">1000</text>
+<text x="580.0" y="383" font-size="12" fill="#59636e" text-anchor="middle">1500</text>
+<text x="750.0" y="383" font-size="12" fill="#59636e" text-anchor="middle">2000</text>
+<text x="410.0" y="408" font-size="12" fill="#59636e" text-anchor="middle">distillation step (outer iteration)</text>
+<text transform="translate(18,207.5) rotate(-90)" font-size="12" fill="#59636e" text-anchor="middle">validation accuracy (%), baseline.py seed 42</text>
+<polyline points="70.0,320.4 87.0,188.0 104.0,167.4 121.0,141.8 138.0,131.8 155.0,134.6 172.0,125.0 189.0,116.7 206.0,114.9 223.0,110.5 240.0,108.0 257.0,108.5 274.0,104.6 291.0,104.3 308.0,104.9 325.0,102.4 342.0,101.3 359.0,99.9 376.0,97.8 393.0,100.2 410.0,97.3 427.0,97.6 444.0,94.0 461.0,98.4 478.0,97.4 495.0,97.3 512.0,96.8 529.0,96.0 546.0,94.6 563.0,99.6 580.0,97.3 597.0,100.4 614.0,95.3 631.0,94.2 648.0,96.7 665.0,94.2 682.0,94.6 699.0,92.9 716.0,93.2 733.0,93.2 750.0,93.6" fill="none" stroke="#2a78d6" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="750.0" cy="93.6" r="4" fill="#2a78d6"/>
+<text x="760.0" y="97.6" font-size="13" font-weight="bold" fill="#2a78d6">Final A  83.1 %</text>
+<polyline points="70.0,333.3 87.0,280.4 104.0,247.6 121.0,234.5 138.0,217.4 155.0,212.6 172.0,212.2 189.0,208.0 206.0,200.6 223.0,205.6 240.0,198.2 257.0,197.9 274.0,198.7 291.0,195.8 308.0,191.2 325.0,193.1 342.0,192.0 359.0,188.4 376.0,189.5 393.0,188.8 410.0,188.4" fill="none" stroke="#1aab7a" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="410.0" cy="188.4" r="4" fill="#1aab7a"/>
+<text x="420.0" y="192.4" font-size="13" font-weight="bold" fill="#1aab7a">Final B  68.0 %</text>
+<text x="78.0" y="355.5" font-size="12" fill="#59636e">step 0 = real starting images (47.1 % / 45.0 %)</text>
+</svg>

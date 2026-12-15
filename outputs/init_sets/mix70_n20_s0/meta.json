@@ -1,6 +1,0 @@
-{
- "real": "outputs/runs/bellingham_v4/selection/images",
- "noise": "outputs/init_sets/gaussian_n20_s0_p0/images",
- "alpha": 0.7,
- "n": 20
-}

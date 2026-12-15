@@ -4,31 +4,4 @@ __pycache__/
 outputs/*
 !outputs/.gitkeep
 data/
-
-# downloaded paper PDFs (large, third-party)
-docs/research/papers/*.pdf
-
-# Small run records are versioned so experiments are reproducible and auditable from git
-# (configs, evaluator results, panel scores, queue). Images, checkpoints, training logs stay ignored.
-!outputs/runs/
-outputs/runs/*/*
-!outputs/runs/*/config.json
-!outputs/runs/*/official.jsonl
-!outputs/runs/*/eval_seed*/
-outputs/runs/*/eval_seed*/*
-!outputs/runs/*/eval_seed*/history.json
-!outputs/cross_arch/
-outputs/cross_arch/*
-!outputs/cross_arch/sets.tsv
-!outputs/cross_arch/*/
-outputs/cross_arch/*/*
-!outputs/cross_arch/*/*.json
-!outputs/queue/
-outputs/queue/*
-!outputs/queue/*.tsv
-!outputs/init_sets/
-outputs/init_sets/*
-!outputs/init_sets/*/
-outputs/init_sets/*/*
-!outputs/init_sets/*/meta.json
-outputs/runs/*.log
+docs/research/
