@@ -1,0 +1,39 @@
+{
+ "set": "hpool16k2__genpool20__it500-flow8-t05",
+ "data": "outputs/runs/hpool16k2__genpool20__it500-flow8-t05/eval/eval_data",
+ "arch": "resnet50",
+ "aug": "baseline",
+ "seed": 0,
+ "lr": 0.001,
+ "best_val_acc": 0.5049382716049383,
+ "best_epoch": 5,
+ "sec": 11.7,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.2695038318634033,
+   "validation_accuracy": 0.28469135802469137
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.8830788135528564,
+   "validation_accuracy": 0.405679012345679
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.374083161354065,
+   "validation_accuracy": 0.4622222222222222
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.7431632876396179,
+   "validation_accuracy": 0.4901234567901235
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.4802936613559723,
+   "validation_accuracy": 0.5049382716049383
+  }
+ ],
+ "n_train": 10
+}

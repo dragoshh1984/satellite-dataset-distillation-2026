@@ -1,0 +1,42 @@
+{
+ "set": "foden_v9__acc4u200",
+ "data": "outputs/runs/foden_v9__acc4u200/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "baseline",
+ "seed": 1,
+ "lr": 3e-05,
+ "best_val_acc": 0.39654320987654323,
+ "best_epoch": 5,
+ "sec": 67.3,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3731284141540527,
+   "validation_accuracy": 0.19061728395061728
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.9151945114135742,
+   "validation_accuracy": 0.28641975308641976
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.5114376544952393,
+   "validation_accuracy": 0.3530864197530864
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.3872401714324951,
+   "validation_accuracy": 0.38765432098765434
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.2449917793273926,
+   "validation_accuracy": 0.39654320987654323
+  }
+ ],
+ "n_train": 10,
+ "epochs": 5,
+ "val_every": 1,
+ "last_val_acc": 0.39654320987654323
+}

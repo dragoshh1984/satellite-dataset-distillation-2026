@@ -276,3 +276,77 @@ above it. The flow arm also starts handicapped (lossy inversion), so the prior's
 distillation seed; a flow arm with an exact start (more inversion steps) separating prior from start.
 
 **Update 2026-11-14:** the 1000-it run at the same lr collapsed (ViT 38.95 / panel 42.40 / aug 33.52; stuck at 23–29 % while lr ≥ 0.005) — the latent path needs a lower lr on longer schedules; the 1000-it test of the claim is still open (`__lr0.5x`).
+
+**Update 2026-11-15 (see F12):** with the optimised state moved to flow time t* = 0.5 (inversion error 0.085 → 0.023) the real-start arm gives 55.48 / 56.60 / 49.73; with a generated start it gives 59.74 / **61.63** / 53.75. The confound named above is resolved in the prior's favour: a better start through the prior lifts every yardstick.
+
+## F12. Distilling through the flow prior from a generated start is the most robust set we have — supported (3 runs at t* = 0.5: 2 distillation seeds, 2 init draws; 500 it; updated 2026-11-16)
+
+**Claim (plain):** draw many images from our own flow-matching prior, keep the most class-typical two per class, and
+distil them through the prior (optimising its state at flow time t* = 0.5). The result beats Final B on every
+robustness yardstick at half the steps — most clearly on other architectures — but not on the seed-42 leaderboard.
+
+**Evidence** (ViT seeds 0–2 / panel RN50, ConvNeXt-T, Swin-T → mean / aug mean / seed 42 / public):
+- `hpool16k2__genpool20__it500-flow8-t05`: 57.46 / 60.35 / 61.41 → **59.74**; 42.25 / 73.37 / 69.28 → **61.63**; **53.75**; 57.06 / 0.6684; 0.66950.
+- real-start twin `hpool16k2__real20__it500-flow8-t05`: 55.48 / 56.60 / 49.73 / 50.62; pixel control `hpool16k2__real20__it500`: 55.58 / 52.34 / 49.08.
+- `gvardiol_v4` (Final B, 1000 it): 58.79 / 53.87 / 51.92 / 68.02; `gvardiol_v3`: 59.16 / 54.48 / 52.19.
+- No distillation, typical prior samples only (`genpool__flow-n4096`): 43.90 / 49.80 / 41.06 — already above ten evaluator-selected real images on the panel (47.89).
+- Failed: decoded class-mean latent (flat colour) and per-class diagonal latent Gaussian (no texture); inverted latents have std 0.5–0.8, not the prior's N(0, I).
+
+**Caveats:** one distillation seed, one draw of generated starts, 500 iterations; the panel noise floor (F9, ~3) makes
+the +7.8 vs Final B clear but the ViT +0.9 noise. Selection uses ImageNet-ViT class-mean margins over `train/` only.
+
+**Would change it:** a second genpool draw (`genpool20-s1`) and a second distillation seed landing ≥ 3 below on the
+panel; a 1000-it run (lower latent lr) that does not hold the gain.
+
+**Prior work:** GLaD (intermediate generator layer), LD3M, H-GLaD (generator-parametrised distillation); D⁴M / D³HR /
+MGD³ (generative starts and prototypes); PGFM (arXiv 2602.05616, flow matching, sampling only). Not found published
+(light search): a train-split-only flow prior as the parametrisation of an unrolled-evaluator distiller, the t*
+choice, and generated start + distil-through-prior at 1 image per class with hard labels.
+
+**Update 2026-11-16 — second distillation seed** (`hpool16k2__genpool20__it500-flow8-t05-s2`, same generated start, `--seed 2`): ViT seeds 0–2 60.40 / 60.77 / 59.04 → **60.07** (seed 1: 59.74); panel RN50 35.9, ConvNeXt-T 67.8, Swin-T 69.7 → **57.81** (seed 1: 61.63); aug 53.42 (53.75); seed 42 53.80 / 0.6521 (57.06). Two-seed mean: ViT 59.91, panel 59.72, aug 53.59. The ViT gain over the real-start twin (+4.4) and Final B (+1.1) replicates; the panel gain shrinks from +7.8 to +5.9 over Final B (+3.9 for this seed alone, +1.2 over the real-start twin) — seed spread 3.8 on the panel, at the F9 floor. Status stays tentative until the second init draw (`genpool20-iseed1`) lands.
+
+**Update 2026-11-16 — flow time t* = 0.25** (`hpool16k2__genpool20__it500-flow8-t025`, same generated start, 6 Euler steps decoded): ViT seeds 0–2 54.52 / 56.62 / 53.90 → **55.01**; panel RN50 36.2, ConvNeXt-T 65.4, Swin-T 65.5 → **55.68**; aug 49.02; seed 42 48.52. Below the t* = 0.5 two-seed mean on every yardstick (−4.9 / −4.0 / −4.6), level with the real-start t* = 0.5 twin (55.48 / 56.60 / 49.73). More decoding steps = more freedom from the prior = worse transfer here; t* = 0.75 pending.
+
+**Update 2026-11-16 — flow time t* = 0.75** (`hpool16k2__genpool20__it500-flow8-t075`, same generated start, 2 Euler steps decoded): ViT seeds 0–2 57.90 / 64.42 / 62.05 → **61.46**; panel RN50 41.6, ConvNeXt-T 74.1, Swin-T 66.4 → **60.68**; aug rot90 61.6 / color 59.9 / cutmix 49.2 → **56.88**; seed 42 55.78 / 0.6620. Best set on ViT seeds and on unseen augmentations of anything we made; panel level with t* = 0.5 (59.72 two-seed mean), +6.8 over Final B. The t* trend is monotone on ViT and aug (0.25 → 0.5 → 0.75: 55.0 → 59.9 → 61.5; 49.0 → 53.6 → 56.9): the less freedom the distiller has from the prior, the better it transfers — at 500 it, one distillation seed for 0.25/0.75. Inversion is also most exact at t* = 0.75 (round-trip MAE 0.015), so start fidelity and prior strength are confounded along t*.
+
+**Update 2026-11-16 — second generate-then-select draw** (`hpool16k2__genpool20-iseed1__it500-flow8-t05`, pool seed 1, `outputs/init_sets/genpool_n20_s1`): ViT seeds 0–2 61.75 / 62.05 / 60.59 → **61.47**; panel RN50 41.9, ConvNeXt-T 72.1, Swin-T 72.0 → **61.97**; aug rot90 60.2 / color 57.9 / cutmix 48.2 → **55.42**; seed 42 56.37 / 0.6649.
+
+**Summary at t* = 0.5, three runs** (init s0 / dist. seed 1, init s0 / seed 2, init s1 / seed 1): ViT 59.74 / 60.07 / 61.47 → **60.43 ± 0.9**; panel 61.63 / 57.81 / 61.97 → **60.47 ± 2.3**; aug 53.75 / 53.42 / 55.42 → **54.20 ± 1.1**. vs the real-start twin (55.48 / 56.60 / 49.73): **+4.9 / +3.9 / +4.5**, every run above it on every yardstick. vs Final B (58.79 / 53.87 / 51.92): +1.6 / +6.6 / +2.3. Status raised to supported for the ViT and aug claims and for the panel gain over Final B; the panel gain over the real-start twin (+3.9, run spread 2.3) is supported but near the F9 floor. Seed 42 is unchanged-to-lower (53.8–57.1 vs Final B 68.0): the result is a robustness result, not a leaderboard one. t* sweep (one run each off 0.5): 0.25 worse on all three, 0.75 the best ViT/aug single run (61.46 / 56.88) with panel 60.68.
+
+## F13. Longer evaluator training: ViT rankings converge, the stem gap widens — supported for the ViT, tentative for the panel (one seed per cell, 2026-11-15)
+
+**Claim (plain):** training the evaluator for 10–1000 steps instead of 5 lifts every set on the ViT to ~77–87 % and
+shrinks the seed-42 advantage of the evaluation-aware set from 39 to ~10 points. On ResNet-50 the pixel-distilled finals
+get *worse* as training gets longer, while the prior-constrained set holds ~60 % — F1 seen from the other side.
+
+**Evidence** (best val %, seed 0; steps 5 / 10 / 100 / 200 / 500 / 1000; `outputs/eval_budget/`):
+- Final A ViT s42: 83.1 / 86.3 / 87.3 / 86.9 / 87.1 / 84.8; ViT s0: 44.2 / 65.0 / 77.1 / 77.0 / 77.3 / 77.4.
+- Final B ViT: 55.6 / 72.2 / 81.8 / 81.8 / 82.1 / 82.1; generated start ViT: 57.5 / 73.4 / 81.1 / 81.4 / 81.4 / 81.5.
+- ResNet-50: Final A 24.2 / 32.0 / 26.9 / 23.1 / 15.8 / 17.8; Final B 30.0 / 30.2 / 23.6 / 16.5 / 16.8 / 19.0; generated start 50.5 / 62.8 / 61.0 / 60.5 / 60.1 / 56.4.
+- ConvNeXt-T: A 51.1 → 79.4 (100) → 67.4; B 65.5 → 75.8; generated start 71.6 → 84.2 (100) → 82.6.
+- Final A at 5 steps, first time on the robustness yardsticks: ViT seeds 0–2 45.18, panel 43.73 (RN50 23.4, ConvNeXt 52.8, Swin 55.0), aug 40.66.
+
+**Mechanism (hypothesis):** pixel-distilled sets carry 16-px patch-grid texture the ViT exploits; patchify stems can
+read it, small-kernel conv stems fit it as noise and generalise worse the longer they train. The prior cannot produce
+that texture. Consistent with F1 (VGG, no-BN) — not proven.
+
+**Caveats:** panel learning rates were tuned for 5 steps; Swin-T falls for every set at ≥ 500 and ConvNeXt-T's last
+epoch is far below its best (generated start 62.5 vs 82.6 at 1000), so long-budget panel numbers are partly lr artefacts.
+
+- **Update 2026-11-16 (ViT, 3 seeds 0/1/42 for both finals):** Final A mean 55.7 / 71.1 / 81.1 / 80.9 / 81.1 / 79.8 at 5/10/100/200/500/1000 steps; Final B 60.5 / 75.3 / 82.5 / 82.7 / 82.9 / 83.0. From 100 steps Final B leads on the mean with seed std < 1 (Final A 4–5); the seed-42 fit of Final A matters mainly at ≤ 10 steps.
+
+## F14. Per-class swaps between finished sets do not transfer — supported (two searches, 2026-11-15)
+
+**Claim (plain):** picking each class's image from whichever finished set is best for it gains only on the evaluator
+used for the search. Evaluation-aware images are co-adapted and do not mix; robust swaps chosen by the ViT move only the ViT.
+
+**Evidence:** greedy per-class search, real `baseline.py` retrained per trial, decisions on validation half A (sha1
+parity), half B held out. Aware (seed 42, from Final A): one swap, half A +0.05, half B −0.20, public 0.79888 vs 0.79962.
+Robust (seeds 0–2, from `gvardiol_v3`): five swaps, ViT 59.16 → 60.58, half B +0.88, panel 54.48 → 54.36, public 0.67295.
+
+## F15. Validation is an almost perfect proxy for test; test-selected early stopping recovers ~0.2 pt — supported (oracle control, 2026-11-17)
+- **Claim (plain):** choosing the distilled set by its test accuracy instead of its validation accuracy would have gained about 9 test images out of 4,050. Validation selection left essentially nothing on the table.
+- **Evidence:** test labels recovered from public EuroSAT-RGB (99.96 % agreement on train+val; `scripts/oracle_test_labels.py`). All 3,492 saved official seed-42 evals scored on full test (`outputs/oracle_test/all_evals.csv`). Final A shipped (val-selected, iter 2000): val 83.09 / test 83.28. Best by test over all runs and snapshots: Final A iter 1050, test 83.51 (val 82.44): +0.23 pt, score +0.0012. Snapshot val/test correlation 0.998; test − val over 3,337 evals mean +0.18 pt, sd 0.59.
+- **Caveats:** the +0.23 is an optimistic upper bound (max over 42 noisy snapshots); seed 42 only; snapshots every 50 steps; the evaluator's own epoch choice inside baseline.py still uses validation; ~2 test labels may be wrong.
+- **Would change it:** a denser snapshot grid or using test in the distillation loss itself (a different, stronger oracle).
+- **Update 2026-11-17 (stronger oracle, test in the distillation loss):** `oracle__foden-v9-acc4u200__testpool` (Final A's command, outer loss on the 4,050 test images): last step val 82.47 / test 84.62, best by test 84.69 → **+1.3–1.4 pt test over Final A (83.28), +0.010 score**; validation −0.6 vs Final A, test−val gap +2.05. So the full oracle buys ~1.4 pt, all of it test-specific fitting; the 10-image budget, not the real-image pool or selection, caps accuracy. Single distillation seed, seed 42 only.

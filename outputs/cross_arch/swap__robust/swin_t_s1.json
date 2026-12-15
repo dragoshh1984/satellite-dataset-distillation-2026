@@ -1,0 +1,39 @@
+{
+ "set": "swap__robust",
+ "data": "outputs/runs/swap__robust/eval/eval_data",
+ "arch": "swin_t",
+ "aug": "baseline",
+ "seed": 1,
+ "lr": 0.0003,
+ "best_val_acc": 0.6632098765432098,
+ "best_epoch": 5,
+ "sec": 10.4,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.2724204063415527,
+   "validation_accuracy": 0.3330864197530864
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.8093633651733398,
+   "validation_accuracy": 0.5518518518518518
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.1200215816497803,
+   "validation_accuracy": 0.6222222222222222
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.6833626627922058,
+   "validation_accuracy": 0.654320987654321
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.46011829376220703,
+   "validation_accuracy": 0.6632098765432098
+  }
+ ],
+ "n_train": 10
+}

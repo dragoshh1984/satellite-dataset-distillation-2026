@@ -213,7 +213,12 @@ def main() -> None:
                         "flow = image = G(z), G a frozen flow-matching prior (--flow-ckpt) integrated over --flow-steps "
                         "Euler steps, Adam on the noise z (latent distillation)")
     p.add_argument("--flow-ckpt", type=Path, default=None, help="--param flow: train_flow_prior.py ckpt.pt")
-    p.add_argument("--flow-steps", type=int, default=8, help="--param flow: Euler steps of G (and of the inversion)")
+    p.add_argument("--flow-steps", type=int, default=8,
+                   help="--param flow: Euler steps of G (and of the inversion) between --flow-t-start and 1")
+    p.add_argument("--flow-t-start", type=float, default=0.0,
+                   help="--param flow: time at which the optimised state lives (GLaD's intermediate layer): 0 = the "
+                        "noise z (whole prior in the loop), 0.5 = a half-noised image decoded by the last half of the "
+                        "flow; larger = more freedom, less prior")
     p.add_argument("--flow-init", choices=["invert", "noise"], default="invert",
                    help="--param flow: z0 = G⁻¹(start images) (starts at ≈ the --init-from images) or z0 ~ N(0, I) "
                         "drawn with --seed (an unconditional sample; labels are then arbitrary at the start)")
@@ -380,6 +385,10 @@ def main() -> None:
                    help="with --evaluator-augs: bit-exact copies of baseline.py's transforms (PIL integer-crop "
                         "bilinear resize with uint8 rounding for the synthetic images, uint8 resize 256 + centre crop "
                         "for real/validation images) instead of the float approximations")
+    p.add_argument("--real-pool", choices=["train", "test-oracle"], default="train",
+                   help="images the outer loss is scored on. test-oracle = POST-COMPETITION ORACLE CONTROL ONLY: the "
+                        "test images with labels recovered from public EuroSAT (outputs/oracle_test/test_labels.csv, "
+                        "scripts/oracle_test_labels.py) replace train; never for a submission or robustness number")
     p.add_argument("--add-val-frac", type=float, default=0.0,
                    help="move this fraction of validation (fixed split, seed 1234) into the real pool; the rest "
                         "stays held out for the simulator and is listed in <out>/val_holdout.csv")
@@ -455,6 +464,10 @@ def main() -> None:
         p.error("--langevin-sigma / --kick-every need --param pixels (and K ≥ 1)")
     if args.grad_blur < 0 or (args.grad_blur > 0 and args.param != "pixels"):
         p.error("--grad-blur σ needs σ ≥ 0 and --param pixels")
+    if not 0.0 <= args.flow_t_start < 1.0:
+        p.error("--flow-t-start must be in [0, 1)")
+    if args.flow_t_start > 0 and args.flow_init == "noise":
+        p.error("--flow-t-start > 0 needs --flow-init invert (a pure-noise state only exists at t = 0)")
     if (args.param == "flow") != (args.flow_ckpt is not None) or args.flow_steps < 1:
         p.error("--param flow needs --flow-ckpt (and --flow-ckpt needs --param flow); --flow-steps ≥ 1")
     if args.param in ("pyramid", "dct", "flow") and args.sigreg_weight > 0:
@@ -552,6 +565,17 @@ def main() -> None:
     root = data_root()
     classes = json.loads((root / "classes.json").read_text())
     train_u8, train_y, _ = load_split(root, "train", classes)
+    if args.real_pool == "test-oracle":
+        if args.add_val_frac > 0 or args.init in ("typical",) or args.init_from is None:
+            raise ValueError("--real-pool test-oracle is wired only for --init-from without --add-val-frac")
+        if args.outer_sampling != "random" or args.sep_weight > 0 or args.min_agreement is not None \
+                or args.dino_mode is not None:
+            raise ValueError("--real-pool test-oracle: train-indexed caches (embeddings, DINO) are not aligned with test")
+        oracle = pd.read_csv(Path(__file__).resolve().parents[1] / "outputs/oracle_test/test_labels.csv", dtype=str)
+        train_u8 = torch.from_numpy(np.stack([np.asarray(Image.open(root / "test" / f).convert("RGB"))
+                                              for f in oracle["filename"]])).permute(0, 3, 1, 2).contiguous()
+        train_y = torch.tensor([classes.index(c) for c in oracle["label"]])
+        print(f"ORACLE real pool: {len(train_y)} test images with recovered labels (train not used)", flush=True)
     val_u8, val_y, val_names = load_split(root, "validation", classes)
     if args.add_val_frac > 0:
         perm = torch.randperm(len(val_y), generator=torch.Generator().manual_seed(1234))
@@ -620,15 +644,16 @@ def main() -> None:
     elif args.param == "flow":
         prior = flow_prior.load_prior(args.flow_ckpt, device)
         if args.flow_init == "invert":
-            z0 = flow_prior.invert(prior, init01, args.flow_steps)
+            z0 = flow_prior.invert(prior, init01, args.flow_steps, args.flow_t_start)
         else:
             z0 = torch.randn(init01.shape, generator=torch.Generator().manual_seed(args.seed)).to(device)
         param = z0.clone().requires_grad_(True)
-        render = lambda: flow_prior.sample(prior, param, args.flow_steps)
+        render = lambda: flow_prior.sample(prior, param, args.flow_steps, args.flow_t_start)
         params = [param]
         with torch.no_grad():
             start_err = (render() - init01).abs().mean().item()
-        print(f"flow prior {args.flow_ckpt}: z0 = {args.flow_init}, {args.flow_steps} Euler steps, "
+        print(f"flow prior {args.flow_ckpt}: z0 = {args.flow_init}, {args.flow_steps} Euler steps from t = "
+              f"{args.flow_t_start}, "
               f"|G(z0) − start| = {start_err:.4f} (mean abs pixel)", flush=True)
     else:
         param = init01.clone().requires_grad_(True)

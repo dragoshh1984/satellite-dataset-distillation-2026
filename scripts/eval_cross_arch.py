@@ -78,7 +78,8 @@ def rot90_random(im):
     return im.rotate(90 * random.randrange(4))  # python RNG: seeded per run / per worker like baseline.py's own augs
 
 
-def train_one(data: Path, arch: str, seed: int, lr: float, device: torch.device, aug: str = "baseline") -> dict:
+def train_one(data: Path, arch: str, seed: int, lr: float, device: torch.device, aug: str = "baseline",
+              epochs: int = 5, val_every: int = 1) -> dict:
     """baseline.train with build_model swapped (and optionally one extra train augmentation); per-epoch history."""
     args = argparse.Namespace(batch_size=32, workers=2, device=str(device), seed=seed)
     random.seed(seed)
@@ -97,7 +98,6 @@ def train_one(data: Path, arch: str, seed: int, lr: float, device: torch.device,
     train_loader, val_loader = baseline.loader(train_data, args, True), baseline.loader(val_data, args)
     model = build_model(arch, len(classes)).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.05)
-    epochs = 5
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
     loss_fn = nn.CrossEntropyLoss()
     history = []
@@ -115,8 +115,9 @@ def train_one(data: Path, arch: str, seed: int, lr: float, device: torch.device,
             optimizer.step()
             loss_sum += loss.item() * len(labels)
             seen += len(labels)
-        history.append({"epoch": epoch, "train_loss": loss_sum / seen,
-                        "validation_accuracy": baseline.evaluate(model, val_loader, device)})
+        if epoch % val_every == 0 or epoch == epochs:  # validation is the cost at long budgets
+            history.append({"epoch": epoch, "train_loss": loss_sum / seen,
+                            "validation_accuracy": baseline.evaluate(model, val_loader, device)})
         scheduler.step()
     return {"history": history, "n_train": len(train_data)}
 
@@ -130,6 +131,10 @@ def main() -> None:
     p.add_argument("--lr-override", nargs="*", default=[], help="arch=lr; fallback rule only (chosen on the real control)")
     p.add_argument("--augs", nargs="+", choices=AUGS, default=["baseline"],
                    help="evaluator train augmentation(s) on top of baseline.py's; see the module docstring")
+    p.add_argument("--epochs", type=int, default=5,
+                   help="evaluator training length (baseline.py --epochs; cosine over all of it). 1 epoch = 1 step at n=10")
+    p.add_argument("--val-every", type=int, default=0,
+                   help="validate every k epochs (+ the last); 0 = max(1, epochs // 20). best_val_acc is over these")
     p.add_argument("--device", default="cuda")
     p.add_argument("--out-root", type=Path, default=OUT_ROOT)
     args = p.parse_args()
@@ -143,20 +148,25 @@ def main() -> None:
     out_dir = args.out_root / args.name
     out_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device(args.device)
+    val_every = args.val_every or max(1, args.epochs // 20)
+    suffix = "" if args.epochs == 5 else f"_e{args.epochs}"
     for arch in args.archs:
         for aug in args.augs:
             for seed in args.seeds:
-                out = out_dir / f"{arch}{'' if aug == 'baseline' else '-' + aug}_s{seed}.json"
+                out = out_dir / f"{arch}{'' if aug == 'baseline' else '-' + aug}_s{seed}{suffix}.json"
                 if out.exists():
                     continue
                 t0 = time.time()
-                res = train_one(args.data, arch, seed, lrs[arch], device, aug)
+                res = train_one(args.data, arch, seed, lrs[arch], device, aug, args.epochs, val_every)
                 best = max(res["history"], key=lambda h: h["validation_accuracy"])
+                res |= {"epochs": args.epochs, "val_every": val_every,
+                        "last_val_acc": res["history"][-1]["validation_accuracy"]}
                 rec = {"set": args.name, "data": str(args.data), "arch": arch, "aug": aug, "seed": seed, "lr": lrs[arch],
                        "best_val_acc": best["validation_accuracy"], "best_epoch": best["epoch"],
                        "sec": round(time.time() - t0, 1), **res}
                 out.write_text(json.dumps(rec, indent=1) + "\n")
-                print(json.dumps({k: rec[k] for k in ("set", "arch", "aug", "seed", "lr", "best_val_acc", "best_epoch", "sec")}),
+                print(json.dumps({k: rec.get(k) for k in ("set", "arch", "aug", "seed", "lr", "epochs", "best_val_acc",
+                                                            "best_epoch", "last_val_acc", "sec")}),
                       flush=True)
 
 

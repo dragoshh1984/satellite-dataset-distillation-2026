@@ -1,0 +1,39 @@
+{
+ "set": "swap__robust",
+ "data": "outputs/runs/swap__robust/eval/eval_data",
+ "arch": "resnet50",
+ "aug": "baseline",
+ "seed": 1,
+ "lr": 0.001,
+ "best_val_acc": 0.41802469135802467,
+ "best_epoch": 4,
+ "sec": 10.2,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.297041654586792,
+   "validation_accuracy": 0.24296296296296296
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.973605751991272,
+   "validation_accuracy": 0.36666666666666664
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.471271276473999,
+   "validation_accuracy": 0.4103703703703704
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.0191525220870972,
+   "validation_accuracy": 0.41802469135802467
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.8233717083930969,
+   "validation_accuracy": 0.41703703703703704
+  }
+ ],
+ "n_train": 10
+}

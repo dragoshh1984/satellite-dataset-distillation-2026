@@ -54,3 +54,12 @@ hpool16k2__mix50-gauss20__it500	outputs/runs/hpool16k2__mix50-gauss20__it500/eva
 hpool16k2__mix70-gauss20__it500	outputs/runs/hpool16k2__mix70-gauss20__it500/eval/eval_data
 hpool16k2__real20__it500-flow8	outputs/runs/hpool16k2__real20__it500-flow8/eval/eval_data
 hpool16k2__real20__flow8	outputs/runs/hpool16k2__real20__flow8/eval/eval_data
+genpool__flow-n4096	outputs/runs/genpool__flow-n4096/eval/eval_data
+hpool16k2__real20__it500-flow8-t05	outputs/runs/hpool16k2__real20__it500-flow8-t05/eval/eval_data
+swap__robust	outputs/runs/swap__robust/eval/eval_data
+hpool16k2__genpool20__it500-flow8-t05	outputs/runs/hpool16k2__genpool20__it500-flow8-t05/eval/eval_data
+foden_v9__acc4u200	outputs/runs/foden_v9__acc4u200/eval/eval_data
+hpool16k2__genpool20__it500-flow8-t05-s2	outputs/runs/hpool16k2__genpool20__it500-flow8-t05-s2/eval/eval_data
+hpool16k2__genpool20__it500-flow8-t025	outputs/runs/hpool16k2__genpool20__it500-flow8-t025/eval/eval_data
+hpool16k2__genpool20__it500-flow8-t075	outputs/runs/hpool16k2__genpool20__it500-flow8-t075/eval/eval_data
+hpool16k2__genpool20-iseed1__it500-flow8-t05	outputs/runs/hpool16k2__genpool20-iseed1__it500-flow8-t05/eval/eval_data

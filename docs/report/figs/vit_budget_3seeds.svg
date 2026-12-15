@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="738" height="350" viewBox="0 0 738 350" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<rect width="738" height="350" fill="#ffffff"/>
+<text x="10" y="24" font-size="15" font-weight="bold" fill="#111">ViT-B/16 validation accuracy (%) vs evaluator training steps</text>
+<text x="10" y="44" font-size="12" fill="#555">Best validation accuracy; evaluator seeds 0, 1 and 42 (the fixed official seed)</text>
+<rect x="10" y="58" width="718" height="28" fill="#2b3a4a"/>
+<text x="18" y="77" fill="#fff" font-weight="bold">Set · evaluator seed</text>
+<text x="316" y="77" fill="#fff" font-weight="bold" text-anchor="end">5 (official)</text>
+<text x="394" y="77" fill="#fff" font-weight="bold" text-anchor="end">10</text>
+<text x="472" y="77" fill="#fff" font-weight="bold" text-anchor="end">100</text>
+<text x="550" y="77" fill="#fff" font-weight="bold" text-anchor="end">200</text>
+<text x="628" y="77" fill="#fff" font-weight="bold" text-anchor="end">500</text>
+<text x="706" y="77" fill="#fff" font-weight="bold" text-anchor="end">1000</text>
+<rect x="10" y="86" width="718" height="28" fill="#ffffff"/>
+<text x="18" y="105" fill="#111">Final A (eval-aware) · seed 0</text>
+<text x="316" y="105" fill="#111" text-anchor="end">44.2</text>
+<text x="394" y="105" fill="#111" text-anchor="end">65.0</text>
+<text x="472" y="105" fill="#111" text-anchor="end">77.1</text>
+<text x="550" y="105" fill="#111" text-anchor="end">77.0</text>
+<text x="628" y="105" fill="#111" text-anchor="end">77.3</text>
+<text x="706" y="105" fill="#111" text-anchor="end">77.4</text>
+<rect x="10" y="114" width="718" height="28" fill="#f6f7f9"/>
+<text x="18" y="133" fill="#111">Final A · seed 1</text>
+<text x="316" y="133" fill="#111" text-anchor="end">39.7</text>
+<text x="394" y="133" fill="#111" text-anchor="end">62.0</text>
+<text x="472" y="133" fill="#111" text-anchor="end">78.9</text>
+<text x="550" y="133" fill="#111" text-anchor="end">78.8</text>
+<text x="628" y="133" fill="#111" text-anchor="end">79.0</text>
+<text x="706" y="133" fill="#111" text-anchor="end">77.3</text>
+<rect x="10" y="142" width="718" height="28" fill="#ffffff"/>
+<text x="18" y="161" fill="#111">Final A · seed 42 (fixed)</text>
+<text x="316" y="161" fill="#111" text-anchor="end">83.1</text>
+<text x="394" y="161" fill="#111" text-anchor="end">86.3</text>
+<text x="472" y="161" fill="#111" text-anchor="end">87.3</text>
+<text x="550" y="161" fill="#111" text-anchor="end">86.9</text>
+<text x="628" y="161" fill="#111" text-anchor="end">87.1</text>
+<text x="706" y="161" fill="#111" text-anchor="end">84.8</text>
+<rect x="10" y="170" width="718" height="28" fill="#e3eef9"/>
+<text x="18" y="189" fill="#111" font-weight="bold">Final A · mean of 3 seeds</text>
+<text x="316" y="189" fill="#111" text-anchor="end" font-weight="bold">55.7</text>
+<text x="394" y="189" fill="#111" text-anchor="end" font-weight="bold">71.1</text>
+<text x="472" y="189" fill="#111" text-anchor="end" font-weight="bold">81.1</text>
+<text x="550" y="189" fill="#111" text-anchor="end" font-weight="bold">80.9</text>
+<text x="628" y="189" fill="#111" text-anchor="end" font-weight="bold">81.1</text>
+<text x="706" y="189" fill="#111" text-anchor="end" font-weight="bold">79.8</text>
+<line x1="10" x2="728" y1="198" y2="198" stroke="#2b3a4a" stroke-width="1.5"/>
+<rect x="10" y="198" width="718" height="28" fill="#ffffff"/>
+<text x="18" y="217" fill="#111">Final B (robust) · seed 0</text>
+<text x="316" y="217" fill="#111" text-anchor="end">55.6</text>
+<text x="394" y="217" fill="#111" text-anchor="end">72.2</text>
+<text x="472" y="217" fill="#111" text-anchor="end">81.8</text>
+<text x="550" y="217" fill="#111" text-anchor="end">81.8</text>
+<text x="628" y="217" fill="#111" text-anchor="end">82.1</text>
+<text x="706" y="217" fill="#111" text-anchor="end">82.1</text>
+<rect x="10" y="226" width="718" height="28" fill="#f6f7f9"/>
+<text x="18" y="245" fill="#111">Final B · seed 1</text>
+<text x="316" y="245" fill="#111" text-anchor="end">57.9</text>
+<text x="394" y="245" fill="#111" text-anchor="end">72.5</text>
+<text x="472" y="245" fill="#111" text-anchor="end">83.5</text>
+<text x="550" y="245" fill="#111" text-anchor="end">83.7</text>
+<text x="628" y="245" fill="#111" text-anchor="end">83.8</text>
+<text x="706" y="245" fill="#111" text-anchor="end">83.8</text>
+<rect x="10" y="254" width="718" height="28" fill="#ffffff"/>
+<text x="18" y="273" fill="#111">Final B · seed 42 (fixed)</text>
+<text x="316" y="273" fill="#111" text-anchor="end">68.0</text>
+<text x="394" y="273" fill="#111" text-anchor="end">81.3</text>
+<text x="472" y="273" fill="#111" text-anchor="end">82.2</text>
+<text x="550" y="273" fill="#111" text-anchor="end">82.6</text>
+<text x="628" y="273" fill="#111" text-anchor="end">82.8</text>
+<text x="706" y="273" fill="#111" text-anchor="end">83.0</text>
+<rect x="10" y="282" width="718" height="28" fill="#e1f3ea"/>
+<text x="18" y="301" fill="#111" font-weight="bold">Final B · mean of 3 seeds</text>
+<text x="316" y="301" fill="#111" text-anchor="end" font-weight="bold">60.5</text>
+<text x="394" y="301" fill="#111" text-anchor="end" font-weight="bold">75.3</text>
+<text x="472" y="301" fill="#111" text-anchor="end" font-weight="bold">82.5</text>
+<text x="550" y="301" fill="#111" text-anchor="end" font-weight="bold">82.7</text>
+<text x="628" y="301" fill="#111" text-anchor="end" font-weight="bold">82.9</text>
+<text x="706" y="301" fill="#111" text-anchor="end" font-weight="bold">83.0</text>
+<line x1="10" x2="728" y1="310" y2="310" stroke="#2b3a4a" stroke-width="1.5"/>
+<text x="10" y="332" font-size="11" fill="#555">One optimiser step per epoch (10 images, one batch). 5 steps = the official evaluator setting.</text>
+</svg>

@@ -98,28 +98,31 @@ def fm_loss(net: nn.Module, x01: torch.Tensor, gen: torch.Generator | None = Non
     return F.mse_loss(net(xt, t), x - z)
 
 
-def integrate(net: nn.Module, x: torch.Tensor, steps: int, forward: bool) -> torch.Tensor:
-    """Euler integration of dx/dt = v(x, t): t 0 → 1 if forward (noise → image) else 1 → 0 (image → noise).
+def integrate(net: nn.Module, x: torch.Tensor, steps: int, forward: bool, t_start: float = 0.0) -> torch.Tensor:
+    """Euler integration of dx/dt = v(x, t) over [t_start, 1]: t_start → 1 if forward (towards the image) else
+    1 → t_start (towards noise; t_start = 0 is pure noise). `steps` Euler steps cover the segment.
     Differentiable in x (and the network) — the distiller backpropagates through it."""
     if steps < 1:
         raise ValueError(f"steps must be ≥ 1, got {steps}")
-    dt = 1.0 / steps
+    if not 0.0 <= t_start < 1.0:
+        raise ValueError(f"t_start must be in [0, 1), got {t_start}")
+    dt = (1.0 - t_start) / steps
     for k in range(steps):
-        t = torch.full((len(x),), k * dt if forward else 1.0 - k * dt, device=x.device)
+        t = torch.full((len(x),), t_start + k * dt if forward else 1.0 - k * dt, device=x.device)
         v = net(x, t)
         x = x + v * dt if forward else x - v * dt
     return x
 
 
-def sample(net: nn.Module, z: torch.Tensor, steps: int) -> torch.Tensor:
-    """Noise z → image in [0, 1] (clamped)."""
-    return ((integrate(net, z, steps, forward=True) + 1) / 2).clamp(0, 1)
+def sample(net: nn.Module, z: torch.Tensor, steps: int, t_start: float = 0.0) -> torch.Tensor:
+    """State at time t_start (t_start = 0: noise z) → image in [0, 1] (clamped)."""
+    return ((integrate(net, z, steps, forward=True, t_start=t_start) + 1) / 2).clamp(0, 1)
 
 
 @torch.no_grad()
-def invert(net: nn.Module, x01: torch.Tensor, steps: int) -> torch.Tensor:
-    """Image in [0, 1] → the noise that `sample` maps (approximately, Euler error) back to it."""
-    return integrate(net, x01 * 2 - 1, steps, forward=False)
+def invert(net: nn.Module, x01: torch.Tensor, steps: int, t_start: float = 0.0) -> torch.Tensor:
+    """Image in [0, 1] → the state at time t_start that `sample` maps (approximately, Euler error) back to it."""
+    return integrate(net, x01 * 2 - 1, steps, forward=False, t_start=t_start)
 
 
 def load_prior(path: Path, device: torch.device) -> VelocityUNet:

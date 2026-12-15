@@ -1,0 +1,39 @@
+{
+ "set": "genpool__flow-n4096",
+ "data": "outputs/runs/genpool__flow-n4096/eval/eval_data",
+ "arch": "convnext_tiny",
+ "aug": "baseline",
+ "seed": 1,
+ "lr": 0.0003,
+ "best_val_acc": 0.6807407407407408,
+ "best_epoch": 5,
+ "sec": 10.2,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.315471649169922,
+   "validation_accuracy": 0.3701234567901235
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.526512861251831,
+   "validation_accuracy": 0.4479012345679012
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.0826051235198975,
+   "validation_accuracy": 0.6091358024691358
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.6575661897659302,
+   "validation_accuracy": 0.6708641975308642
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.650149941444397,
+   "validation_accuracy": 0.6807407407407408
+  }
+ ],
+ "n_train": 10
+}

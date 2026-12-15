@@ -1,0 +1,39 @@
+{
+ "set": "swap__robust",
+ "data": "outputs/runs/swap__robust/eval/eval_data",
+ "arch": "vit_b_16",
+ "aug": "cutmix",
+ "seed": 0,
+ "lr": 3e-05,
+ "best_val_acc": 0.3646913580246914,
+ "best_epoch": 5,
+ "sec": 18.0,
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 2.3612537384033203,
+   "validation_accuracy": 0.17851851851851852
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.1960225105285645,
+   "validation_accuracy": 0.2506172839506173
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.9003044366836548,
+   "validation_accuracy": 0.3197530864197531
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.9290679693222046,
+   "validation_accuracy": 0.3520987654320988
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.763769507408142,
+   "validation_accuracy": 0.3646913580246914
+  }
+ ],
+ "n_train": 10
+}

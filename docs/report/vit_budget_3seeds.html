@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><title>ViT budget table</title>
+<style>body{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif;margin:24px} h2{font-size:15px;margin:28px 0 8px} button{margin:8px 8px 0 0;padding:6px 12px} textarea{width:100%;height:120px;font-family:monospace;font-size:11px}</style></head><body>
+<h2>1. SVG image (right-click → Copy image, or use the buttons)</h2>
+<div id="svgwrap"><svg xmlns="http://www.w3.org/2000/svg" width="738" height="350" viewBox="0 0 738 350" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<rect width="738" height="350" fill="#ffffff"/>
+<text x="10" y="24" font-size="15" font-weight="bold" fill="#111">ViT-B/16 validation accuracy (%) vs evaluator training steps</text>
+<text x="10" y="44" font-size="12" fill="#555">Best validation accuracy; evaluator seeds 0, 1 and 42 (the fixed official seed)</text>
+<rect x="10" y="58" width="718" height="28" fill="#2b3a4a"/>
+<text x="18" y="77" fill="#fff" font-weight="bold">Set · evaluator seed</text>
+<text x="316" y="77" fill="#fff" font-weight="bold" text-anchor="end">5 (official)</text>
+<text x="394" y="77" fill="#fff" font-weight="bold" text-anchor="end">10</text>
+<text x="472" y="77" fill="#fff" font-weight="bold" text-anchor="end">100</text>
+<text x="550" y="77" fill="#fff" font-weight="bold" text-anchor="end">200</text>
+<text x="628" y="77" fill="#fff" font-weight="bold" text-anchor="end">500</text>
+<text x="706" y="77" fill="#fff" font-weight="bold" text-anchor="end">1000</text>
+<rect x="10" y="86" width="718" height="28" fill="#ffffff"/>
+<text x="18" y="105" fill="#111">Final A (eval-aware) · seed 0</text>
+<text x="316" y="105" fill="#111" text-anchor="end">44.2</text>
+<text x="394" y="105" fill="#111" text-anchor="end">65.0</text>
+<text x="472" y="105" fill="#111" text-anchor="end">77.1</text>
+<text x="550" y="105" fill="#111" text-anchor="end">77.0</text>
+<text x="628" y="105" fill="#111" text-anchor="end">77.3</text>
+<text x="706" y="105" fill="#111" text-anchor="end">77.4</text>
+<rect x="10" y="114" width="718" height="28" fill="#f6f7f9"/>
+<text x="18" y="133" fill="#111">Final A · seed 1</text>
+<text x="316" y="133" fill="#111" text-anchor="end">39.7</text>
+<text x="394" y="133" fill="#111" text-anchor="end">62.0</text>
+<text x="472" y="133" fill="#111" text-anchor="end">78.9</text>
+<text x="550" y="133" fill="#111" text-anchor="end">78.8</text>
+<text x="628" y="133" fill="#111" text-anchor="end">79.0</text>
+<text x="706" y="133" fill="#111" text-anchor="end">77.3</text>
+<rect x="10" y="142" width="718" height="28" fill="#ffffff"/>
+<text x="18" y="161" fill="#111">Final A · seed 42 (fixed)</text>
+<text x="316" y="161" fill="#111" text-anchor="end">83.1</text>
+<text x="394" y="161" fill="#111" text-anchor="end">86.3</text>
+<text x="472" y="161" fill="#111" text-anchor="end">87.3</text>
+<text x="550" y="161" fill="#111" text-anchor="end">86.9</text>
+<text x="628" y="161" fill="#111" text-anchor="end">87.1</text>
+<text x="706" y="161" fill="#111" text-anchor="end">84.8</text>
+<rect x="10" y="170" width="718" height="28" fill="#e3eef9"/>
+<text x="18" y="189" fill="#111" font-weight="bold">Final A · mean of 3 seeds</text>
+<text x="316" y="189" fill="#111" text-anchor="end" font-weight="bold">55.7</text>
+<text x="394" y="189" fill="#111" text-anchor="end" font-weight="bold">71.1</text>
+<text x="472" y="189" fill="#111" text-anchor="end" font-weight="bold">81.1</text>
+<text x="550" y="189" fill="#111" text-anchor="end" font-weight="bold">80.9</text>
+<text x="628" y="189" fill="#111" text-anchor="end" font-weight="bold">81.1</text>
+<text x="706" y="189" fill="#111" text-anchor="end" font-weight="bold">79.8</text>
+<line x1="10" x2="728" y1="198" y2="198" stroke="#2b3a4a" stroke-width="1.5"/>
+<rect x="10" y="198" width="718" height="28" fill="#ffffff"/>
+<text x="18" y="217" fill="#111">Final B (robust) · seed 0</text>
+<text x="316" y="217" fill="#111" text-anchor="end">55.6</text>
+<text x="394" y="217" fill="#111" text-anchor="end">72.2</text>
+<text x="472" y="217" fill="#111" text-anchor="end">81.8</text>
+<text x="550" y="217" fill="#111" text-anchor="end">81.8</text>
+<text x="628" y="217" fill="#111" text-anchor="end">82.1</text>
+<text x="706" y="217" fill="#111" text-anchor="end">82.1</text>
+<rect x="10" y="226" width="718" height="28" fill="#f6f7f9"/>
+<text x="18" y="245" fill="#111">Final B · seed 1</text>
+<text x="316" y="245" fill="#111" text-anchor="end">57.9</text>
+<text x="394" y="245" fill="#111" text-anchor="end">72.5</text>
+<text x="472" y="245" fill="#111" text-anchor="end">83.5</text>
+<text x="550" y="245" fill="#111" text-anchor="end">83.7</text>
+<text x="628" y="245" fill="#111" text-anchor="end">83.8</text>
+<text x="706" y="245" fill="#111" text-anchor="end">83.8</text>
+<rect x="10" y="254" width="718" height="28" fill="#ffffff"/>
+<text x="18" y="273" fill="#111">Final B · seed 42 (fixed)</text>
+<text x="316" y="273" fill="#111" text-anchor="end">68.0</text>
+<text x="394" y="273" fill="#111" text-anchor="end">81.3</text>
+<text x="472" y="273" fill="#111" text-anchor="end">82.2</text>
+<text x="550" y="273" fill="#111" text-anchor="end">82.6</text>
+<text x="628" y="273" fill="#111" text-anchor="end">82.8</text>
+<text x="706" y="273" fill="#111" text-anchor="end">83.0</text>
+<rect x="10" y="282" width="718" height="28" fill="#e1f3ea"/>
+<text x="18" y="301" fill="#111" font-weight="bold">Final B · mean of 3 seeds</text>
+<text x="316" y="301" fill="#111" text-anchor="end" font-weight="bold">60.5</text>
+<text x="394" y="301" fill="#111" text-anchor="end" font-weight="bold">75.3</text>
+<text x="472" y="301" fill="#111" text-anchor="end" font-weight="bold">82.5</text>
+<text x="550" y="301" fill="#111" text-anchor="end" font-weight="bold">82.7</text>
+<text x="628" y="301" fill="#111" text-anchor="end" font-weight="bold">82.9</text>
+<text x="706" y="301" fill="#111" text-anchor="end" font-weight="bold">83.0</text>
+<line x1="10" x2="728" y1="310" y2="310" stroke="#2b3a4a" stroke-width="1.5"/>
+<text x="10" y="332" font-size="11" fill="#555">One optimiser step per epoch (10 images, one batch). 5 steps = the official evaluator setting.</text>
+</svg></div>
+<button onclick="copyPng()">Copy as PNG image</button><button onclick="copySvg()">Copy SVG source</button><a href="figs/vit_budget_3seeds.svg" download><button>Download .svg</button></a> <span id="msg"></span>
+<h2>2. Same table as an email-pasteable HTML table (select it and Ctrl+C)</h2>
+<div id="tbl"><table style="border-collapse:collapse;font-family:Helvetica,Arial,sans-serif;font-size:13px"><tr style="background:#2b3a4a;color:#fff"><th style="padding:5px 10px;text-align:left">Set · evaluator seed</th><th style="padding:5px 10px;text-align:right">5 (official)</th><th style="padding:5px 10px;text-align:right">10</th><th style="padding:5px 10px;text-align:right">100</th><th style="padding:5px 10px;text-align:right">200</th><th style="padding:5px 10px;text-align:right">500</th><th style="padding:5px 10px;text-align:right">1000</th></tr><tr style="background:#fff;font-weight:normal"><td style="padding:5px 10px">Final A (eval-aware) · seed 0</td><td style="padding:5px 10px;text-align:right">44.2</td><td style="padding:5px 10px;text-align:right">65.0</td><td style="padding:5px 10px;text-align:right">77.1</td><td style="padding:5px 10px;text-align:right">77.0</td><td style="padding:5px 10px;text-align:right">77.3</td><td style="padding:5px 10px;text-align:right">77.4</td></tr><tr style="background:#f6f7f9;font-weight:normal"><td style="padding:5px 10px">Final A · seed 1</td><td style="padding:5px 10px;text-align:right">39.7</td><td style="padding:5px 10px;text-align:right">62.0</td><td style="padding:5px 10px;text-align:right">78.9</td><td style="padding:5px 10px;text-align:right">78.8</td><td style="padding:5px 10px;text-align:right">79.0</td><td style="padding:5px 10px;text-align:right">77.3</td></tr><tr style="background:#fff;font-weight:normal"><td style="padding:5px 10px">Final A · seed 42 (fixed)</td><td style="padding:5px 10px;text-align:right">83.1</td><td style="padding:5px 10px;text-align:right">86.3</td><td style="padding:5px 10px;text-align:right">87.3</td><td style="padding:5px 10px;text-align:right">86.9</td><td style="padding:5px 10px;text-align:right">87.1</td><td style="padding:5px 10px;text-align:right">84.8</td></tr><tr style="background:#e3eef9;font-weight:bold"><td style="padding:5px 10px">Final A · mean of 3 seeds</td><td style="padding:5px 10px;text-align:right">55.7</td><td style="padding:5px 10px;text-align:right">71.1</td><td style="padding:5px 10px;text-align:right">81.1</td><td style="padding:5px 10px;text-align:right">80.9</td><td style="padding:5px 10px;text-align:right">81.1</td><td style="padding:5px 10px;text-align:right">79.8</td></tr><tr style="background:#fff;font-weight:normal"><td style="padding:5px 10px">Final B (robust) · seed 0</td><td style="padding:5px 10px;text-align:right">55.6</td><td style="padding:5px 10px;text-align:right">72.2</td><td style="padding:5px 10px;text-align:right">81.8</td><td style="padding:5px 10px;text-align:right">81.8</td><td style="padding:5px 10px;text-align:right">82.1</td><td style="padding:5px 10px;text-align:right">82.1</td></tr><tr style="background:#f6f7f9;font-weight:normal"><td style="padding:5px 10px">Final B · seed 1</td><td style="padding:5px 10px;text-align:right">57.9</td><td style="padding:5px 10px;text-align:right">72.5</td><td style="padding:5px 10px;text-align:right">83.5</td><td style="padding:5px 10px;text-align:right">83.7</td><td style="padding:5px 10px;text-align:right">83.8</td><td style="padding:5px 10px;text-align:right">83.8</td></tr><tr style="background:#fff;font-weight:normal"><td style="padding:5px 10px">Final B · seed 42 (fixed)</td><td style="padding:5px 10px;text-align:right">68.0</td><td style="padding:5px 10px;text-align:right">81.3</td><td style="padding:5px 10px;text-align:right">82.2</td><td style="padding:5px 10px;text-align:right">82.6</td><td style="padding:5px 10px;text-align:right">82.8</td><td style="padding:5px 10px;text-align:right">83.0</td></tr><tr style="background:#e1f3ea;font-weight:bold"><td style="padding:5px 10px">Final B · mean of 3 seeds</td><td style="padding:5px 10px;text-align:right">60.5</td><td style="padding:5px 10px;text-align:right">75.3</td><td style="padding:5px 10px;text-align:right">82.5</td><td style="padding:5px 10px;text-align:right">82.7</td><td style="padding:5px 10px;text-align:right">82.9</td><td style="padding:5px 10px;text-align:right">83.0</td></tr></table></div>
+<button onclick="copyTable()">Copy table</button>
+<script>
+const msg=t=>document.getElementById('msg').textContent=t;
+function copySvg(){navigator.clipboard.writeText(document.querySelector('#svgwrap svg').outerHTML).then(()=>msg('SVG source copied'))}
+function copyPng(){const svg=document.querySelector('#svgwrap svg');const s=new XMLSerializer().serializeToString(svg);const img=new Image();const w=svg.width.baseVal.value,h=svg.height.baseVal.value;
+img.onload=()=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const x=c.getContext('2d');x.scale(2,2);x.drawImage(img,0,0);c.toBlob(b=>navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>msg('PNG copied'),e=>msg('copy failed: '+e)))};
+img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)}
+function copyTable(){const r=document.createRange();r.selectNode(document.getElementById('tbl'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');msg('table copied')}
+</script></body></html>
