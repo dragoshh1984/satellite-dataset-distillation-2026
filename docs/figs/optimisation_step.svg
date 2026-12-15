@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 370" width="1000" height="370" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker></defs>
+<rect width="1000" height="370" fill="#fcfcfa"/>
+<text x="20" y="28" font-size="16" font-weight="bold" fill="#1f2328">One optimisation step: train on the 10 images, score on real tiles, push the error back into the pixels</text>
+<rect x="20" y="130" width="170" height="84" rx="8" fill="#ffffff" stroke="#2a78d6" stroke-width="1.5"/>
+<text x="105.0" y="152" font-size="13" font-weight="bold" fill="#2a78d6" text-anchor="middle">10 synthetic images</text>
+<text x="105.0" y="171" font-size="11.5" fill="#59636e" text-anchor="middle">the only thing</text>
+<text x="105.0" y="186" font-size="11.5" fill="#59636e" text-anchor="middle">being learned</text>
+<rect x="222" y="92" width="520" height="142" rx="10" fill="#f0f2f4" stroke="#b6bdc5" stroke-dasharray="5 4"/>
+<text x="236" y="112" font-size="12.5" font-weight="bold" fill="#59636e">Inner loop — a differentiable replica of baseline.py</text>
+<rect x="238" y="130" width="152" height="84" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="314.0" y="152" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">Augment</text>
+<text x="314.0" y="171" font-size="11.5" fill="#59636e" text-anchor="middle">random-resized crop</text>
+<text x="314.0" y="186" font-size="11.5" fill="#59636e" text-anchor="middle">+ flips</text>
+<rect x="406" y="130" width="152" height="84" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="482.0" y="152" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">ViT-B/16</text>
+<text x="482.0" y="171" font-size="11.5" fill="#59636e" text-anchor="middle">ImageNet weights</text>
+<text x="482.0" y="186" font-size="11.5" fill="#59636e" text-anchor="middle">+ new classifier head</text>
+<line x1="392" y1="172.0" x2="403" y2="172.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="574" y="130" width="152" height="84" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="650.0" y="152" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">5 AdamW steps</text>
+<text x="650.0" y="171" font-size="11.5" fill="#59636e" text-anchor="middle">= 5 epochs</text>
+<text x="650.0" y="186" font-size="11.5" fill="#59636e" text-anchor="middle">of 10 images</text>
+<line x1="560" y1="172.0" x2="571" y2="172.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="192" y1="172.0" x2="235" y2="172.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="790" y="130" width="190" height="84" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="885.0" y="152" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">Outer loss</text>
+<text x="885.0" y="171" font-size="11.5" fill="#59636e" text-anchor="middle">cross-entropy of the trained</text>
+<text x="885.0" y="186" font-size="11.5" fill="#59636e" text-anchor="middle">model on real tiles</text>
+<line x1="728" y1="172.0" x2="787" y2="172.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="790" y="276" width="190" height="70" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="885.0" y="298" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">Real training batch</text>
+<text x="885.0" y="317" font-size="11.5" fill="#59636e" text-anchor="middle">512 – 2048 tiles</text>
+<line x1="885" y1="274" x2="885" y2="217" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M885,128 L885,62 L105,62 L105,125" fill="none" stroke="#2a78d6" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#b)"/>
+<text x="495" y="54" font-size="12.5" font-weight="bold" fill="#2a78d6" text-anchor="middle">gradient flows back through all 5 training steps into the pixels</text>
+<text x="482" y="260" font-size="12" fill="#59636e" text-anchor="middle">repeated 1000 – 2000 times; Adam on the pixels, lr 0.01</text>
+</svg>

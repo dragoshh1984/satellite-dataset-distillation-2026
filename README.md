@@ -39,34 +39,13 @@ classify real tiles better?" and follow that gradient. This is *dataset distilla
 [arXiv:1811.10959](https://arxiv.org/abs/1811.10959)): an inner loop trains the model on the synthetic images, an outer
 loop scores the trained model on real images and pushes the error back through the training steps into the pixels.
 
-```mermaid
-flowchart LR
-    T["train/<br/>18,900 real tiles"] --> E["ViT-B/16 embeddings<br/>24 most typical tiles per class"]
-    E --> S["Selection<br/>try candidates inside the<br/>simulated evaluator, keep the best"]
-    S --> D["Distillation<br/>optimise the pixels through<br/>the simulated training run"]
-    T -. "real batches score every step" .-> D
-    D --> P["10 PNGs, one per class"]
-    P --> B["baseline.py (official, untouched)<br/>5 epochs, seed 42"]
-    B --> C["test predictions → submission.csv"]
-```
+![Pipeline: from the real training set to the 10-image set](docs/figs/pipeline.svg)
 
 Test images are never used anywhere in this pipeline; validation is only used to report accuracy.
 
 ## One optimisation step
 
-```mermaid
-flowchart TB
-    X["10 synthetic images (the only thing being learned)"]
-    subgraph inner["Inner loop — a differentiable replica of baseline.py"]
-        direction LR
-        A["crop + flip<br/>augmentation"] --> W0["ViT-B/16<br/>ImageNet weights + new head"]
-        W0 --> W5["5 AdamW steps<br/>(= 5 epochs of 10 images)"]
-    end
-    X --> A
-    W5 --> L["Outer loss<br/>cross-entropy of the trained model<br/>on a batch of real training tiles"]
-    R["real train batch<br/>512 – 2048 tiles"] --> L
-    L == "gradient through all 5 training steps" ==> X
-```
+![One optimisation step](docs/figs/optimisation_step.svg)
 
 Details that mattered (all in [`src/landcover/dd2018.py`](src/landcover/dd2018.py) and
 [`scripts/distill_dd2018.py`](scripts/distill_dd2018.py)):
@@ -90,23 +69,7 @@ Details that mattered (all in [`src/landcover/dd2018.py`](src/landcover/dd2018.p
 The evaluator is fixed down to its random seed. That leaves a choice: fit the images to *that exact run*, or to *any*
 run of the same recipe. We submitted one of each.
 
-```mermaid
-flowchart LR
-    subgraph A["Final A — evaluation-aware"]
-        direction TB
-        A1["head: the seed-42 head"]
-        A2["crops + flips: the exact 50 draws<br/>baseline.py makes with seed 42"]
-        A3["1 simulated run per step<br/>outer batch 2048"]
-    end
-    subgraph B["Final B — robust"]
-        direction TB
-        B1["head: random, from a pool of 16<br/>(one branch keeps the seed-42 head)"]
-        B2["crops + flips: fresh random draws"]
-        B3["4 simulated runs per step,<br/>pulled to agree with each other<br/>outer batch 512"]
-    end
-    A --> RA["83.1 % on seed 42<br/>45.2 % on other seeds"]
-    B --> RB["68.0 % on seed 42<br/>58.8 % on other seeds"]
-```
+![Final A versus Final B](docs/figs/final_A_vs_B.svg)
 
 ### Final A — the evaluation-aware set (our leaderboard score)
 

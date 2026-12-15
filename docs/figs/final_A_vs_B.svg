@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" width="1000" height="330" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker></defs>
+<rect width="1000" height="330" fill="#fcfcfa"/>
+<text x="20" y="28" font-size="16" font-weight="bold" fill="#1f2328">Two sets, two answers to “which evaluator do we train against?”</text>
+<rect x="200" y="46" width="380" height="40" rx="8" fill="#2a78d6"/><text x="390.0" y="71" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">Final A — evaluation-aware</text>
+<rect x="605" y="46" width="380" height="40" rx="8" fill="#1aab7a"/><text x="795.0" y="71" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">Final B — robust</text>
+<line x1="20" x2="985" y1="132" y2="132" stroke="#e4e6e8"/>
+<text x="20" y="119" font-size="12.5" font-weight="bold" fill="#1f2328">Classifier head</text>
+<text x="390.0" y="119" font-size="12" fill="#1f2328" text-anchor="middle">the evaluator's own seed-42 head</text>
+<text x="795.0" y="119" font-size="12" fill="#1f2328" text-anchor="middle">random, from a pool of 16 (one run keeps the seed-42 head)</text>
+<line x1="20" x2="985" y1="172" y2="172" stroke="#e4e6e8"/>
+<text x="20" y="159" font-size="12.5" font-weight="bold" fill="#1f2328">Crops and flips</text>
+<text x="390.0" y="159" font-size="12" fill="#1f2328" text-anchor="middle">the exact 50 draws baseline.py makes with seed 42</text>
+<text x="795.0" y="159" font-size="12" fill="#1f2328" text-anchor="middle">fresh random draws every step</text>
+<line x1="20" x2="985" y1="212" y2="212" stroke="#e4e6e8"/>
+<text x="20" y="199" font-size="12.5" font-weight="bold" fill="#1f2328">Simulated runs per step</text>
+<text x="390.0" y="199" font-size="12" fill="#1f2328" text-anchor="middle">1</text>
+<text x="795.0" y="199" font-size="12" fill="#1f2328" text-anchor="middle">4, pulled to agree with each other</text>
+<line x1="20" x2="985" y1="252" y2="252" stroke="#e4e6e8"/>
+<text x="20" y="239" font-size="12.5" font-weight="bold" fill="#1f2328">Real tiles per step</text>
+<text x="390.0" y="239" font-size="12" fill="#1f2328" text-anchor="middle">2048</text>
+<text x="795.0" y="239" font-size="12" fill="#1f2328" text-anchor="middle">512</text>
+<text x="20" y="292" font-size="12.5" font-weight="bold" fill="#1f2328">Accuracy</text>
+<rect x="200" y="268" width="380" height="38" rx="8" fill="#fff" stroke="#2a78d6" stroke-width="2"/><text x="390.0" y="292" font-size="13" font-weight="bold" fill="#2a78d6" text-anchor="middle">83.1 % on seed 42  ·  45.2 % on other seeds</text>
+<rect x="605" y="268" width="380" height="38" rx="8" fill="#fff" stroke="#1aab7a" stroke-width="2"/><text x="795.0" y="292" font-size="13" font-weight="bold" fill="#1aab7a" text-anchor="middle">68.0 % on seed 42  ·  58.8 % on other seeds</text>
+</svg>

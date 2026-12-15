@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" width="1000" height="250" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker></defs>
+<rect width="1000" height="250" fill="#fcfcfa"/>
+<text x="20" y="28" font-size="16" font-weight="bold" fill="#1f2328">From 18,900 real tiles to a 10-image training set</text>
+<rect x="10" y="56" width="146" height="92" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="83.0" y="78" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">train/</text>
+<text x="83.0" y="97" font-size="11.5" fill="#59636e" text-anchor="middle">18,900 real tiles</text>
+<text x="83.0" y="112" font-size="11.5" fill="#59636e" text-anchor="middle">10 classes</text>
+<rect x="180" y="56" width="146" height="92" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="253.0" y="78" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">Candidates</text>
+<text x="253.0" y="97" font-size="11.5" fill="#59636e" text-anchor="middle">24 most typical tiles</text>
+<text x="253.0" y="112" font-size="11.5" fill="#59636e" text-anchor="middle">per class</text>
+<text x="253.0" y="127" font-size="11.5" fill="#59636e" text-anchor="middle">(ViT-B/16 embeddings)</text>
+<line x1="158" y1="102.0" x2="177" y2="102.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="350" y="56" width="146" height="92" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="423.0" y="78" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">Selection</text>
+<text x="423.0" y="97" font-size="11.5" fill="#59636e" text-anchor="middle">try candidates inside</text>
+<text x="423.0" y="112" font-size="11.5" fill="#59636e" text-anchor="middle">the simulated evaluator,</text>
+<text x="423.0" y="127" font-size="11.5" fill="#59636e" text-anchor="middle">keep the best set</text>
+<line x1="328" y1="102.0" x2="347" y2="102.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="520" y="56" width="146" height="92" rx="8" fill="#ffffff" stroke="#2a78d6" stroke-width="1.5"/>
+<text x="593.0" y="78" font-size="13" font-weight="bold" fill="#2a78d6" text-anchor="middle">Distillation</text>
+<text x="593.0" y="97" font-size="11.5" fill="#59636e" text-anchor="middle">optimise the pixels</text>
+<text x="593.0" y="112" font-size="11.5" fill="#59636e" text-anchor="middle">through the simulated</text>
+<text x="593.0" y="127" font-size="11.5" fill="#59636e" text-anchor="middle">training run</text>
+<line x1="498" y1="102.0" x2="517" y2="102.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="690" y="56" width="146" height="92" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="763.0" y="78" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">10 PNGs</text>
+<text x="763.0" y="97" font-size="11.5" fill="#59636e" text-anchor="middle">one per class</text>
+<text x="763.0" y="112" font-size="11.5" fill="#59636e" text-anchor="middle">64×64</text>
+<line x1="668" y1="102.0" x2="687" y2="102.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="860" y="56" width="146" height="92" rx="8" fill="#ffffff" stroke="#b6bdc5" stroke-width="1.5"/>
+<text x="933.0" y="78" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="middle">baseline.py</text>
+<text x="933.0" y="97" font-size="11.5" fill="#59636e" text-anchor="middle">official, untouched</text>
+<text x="933.0" y="112" font-size="11.5" fill="#59636e" text-anchor="middle">5 epochs, seed 42</text>
+<text x="933.0" y="127" font-size="11.5" fill="#59636e" text-anchor="middle">→ submission.csv</text>
+<line x1="838" y1="102.0" x2="857" y2="102.0" stroke="#59636e" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M83.0,150 C83.0,218 593.0,218 593.0,152" fill="none" stroke="#59636e" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="338.0" y="220" font-size="12" fill="#59636e" text-anchor="middle">real training batches score every optimisation step</text>
+<text x="848.0" y="178" font-size="12" fill="#59636e" text-anchor="middle">test images are never used</text>
+</svg>
